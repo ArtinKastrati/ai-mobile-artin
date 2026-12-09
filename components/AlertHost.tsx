@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AlertButton } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { AlertRequest, registerAlertHost } from '@/lib/alert';
@@ -13,6 +13,19 @@ export function AlertHost() {
   const colors = useColors();
   const [queue, setQueue] = useState<AlertRequest[]>([]);
   const current = queue[0];
+  const appear = useRef(new Animated.Value(0)).current;
+
+  // Pop-in: the card fades in while scaling up slightly, each time a new alert shows
+  useEffect(() => {
+    if (!current) return;
+    appear.setValue(0);
+    Animated.timing(appear, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.back(1.4)),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [current?.id, appear]);
 
   useEffect(() => registerAlertHost((req) => setQueue((q) => [...q, req])), []);
 
@@ -104,9 +117,16 @@ export function AlertHost() {
           onPress={dismiss}
           accessibilityLabel="Close"
         />
-        <View
+        <Animated.View
           accessibilityRole="alert"
-          style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+            {
+              opacity: appear.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+              transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }],
+            },
+          ]}
         >
           <Text style={[styles.title, { color: colors.foreground }]}>{current.title}</Text>
           {current.message ? (
@@ -124,7 +144,7 @@ export function AlertHost() {
               {actions.map(renderAction)}
             </View>
           )}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
