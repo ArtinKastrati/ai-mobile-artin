@@ -295,6 +295,7 @@ export const translations = {
       conflictConfirm: 'Yes, start new basket',
     },
     addresses: {
+      mapUnavailable: 'The map is not available in this version. Type the address below.',
       locateOnMap: 'Locate on Map',
       title: 'Saved Addresses',
       noAddresses: 'No saved addresses yet',
@@ -708,6 +709,7 @@ export const translations = {
       conflictConfirm: 'Po, krijo shportë të re',
     },
     addresses: {
+      mapUnavailable: 'Harta nuk është e disponueshme në këtë version. Shkruaj adresën më poshtë.',
       locateOnMap: 'Gjej në Hartë',
       title: 'Adresat e Ruajtura',
       noAddresses: 'Nuk ka ende adresa të ruajtura',

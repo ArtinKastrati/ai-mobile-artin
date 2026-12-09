@@ -5,7 +5,7 @@ A modern food delivery mobile app built with **React Native + Expo**, featuring 
 ## Features
 
 - **Discover** — Browse featured and categorized restaurants (live from Supabase)
-- **Search** — Filter by cuisine, name, and category
+- **Search** — Restaurants and dishes, accent-insensitive ("qofte" finds "Qoftë"), categories, filters (free delivery, under 20 min, 4.5★+), recent searches
 - **Cart** — Add items with customization modifiers, adjust quantities, checkout flow
 - **Orders** — View order history and live status tracking (synced to Supabase)
 - **Reviews** — Post restaurant reviews and ratings (stored in Supabase)
@@ -14,6 +14,8 @@ A modern food delivery mobile app built with **React Native + Expo**, featuring 
 - **Auth** — Sign up / sign in with email & password (Supabase Auth)
 - **Roles** — `client`, `admin`, `restaurant_admin`, and `employee`
 - **Admin Panel** — Manage users, restaurants, menu items, and order status by role
+- **Installable web app** — Add to home screen from the browser; opens offline
+- **English & Albanian**, light & dark theme
 
 ## Tech Stack
 
@@ -22,7 +24,6 @@ A modern food delivery mobile app built with **React Native + Expo**, featuring 
 | Framework | React Native + Expo SDK 54 |
 | Navigation | Expo Router v6 (file-based) |
 | Backend / Auth / DB | Supabase (PostgreSQL) |
-| Server State | TanStack React Query |
 | Animations | React Native Reanimated |
 | Fonts | Google Fonts – Nunito |
 | Storage | Supabase + AsyncStorage fallback |
@@ -37,10 +38,14 @@ app/
   checkout.tsx     # Checkout modal
   admin.tsx        # Admin dashboard (admin role only)
 components/        # Reusable UI components
+  admin/           # Admin forms (dish, restaurant, user role) and their parts
 context/           # Auth, cart, data, notification, and preferences contexts
 hooks/             # useColors (theme)
-lib/               # Supabase client, QueryClient, haptics
+lib/               # Supabase client, search, image sizing, alerts, haptics
 data/              # Seed data (restaurants, menu items)
+public/            # Web: index.html, manifest, service worker, install icons
+scripts/           # Icon generator, search tests
+supabase/          # Security rules, seed data and its generator
 ```
 
 ## Getting Started
@@ -290,6 +295,61 @@ To test the production build locally:
 npm run build:web
 npx serve -s dist
 ```
+
+### Installable web app
+
+The site can be installed to a phone's home screen ("Add to Home Screen" on
+iPhone, "Install app" on Android/Chrome) and opens without a connection.
+`public/manifest.json` describes the app, and `public/sw.js` (the service
+worker) caches the app code and fonts. Restaurant data and photos always come
+live from the network. The service worker only runs on the production build,
+never on `npx expo start`.
+
+## Checks
+
+```bash
+npm run typecheck   # TypeScript
+npm test            # search tests (scripts/test-search.js)
+```
+
+GitHub runs these plus a full web build on every push and pull request
+(`.github/workflows/ci.yml`). A red ❌ on a commit means it would have broken
+the site.
+
+## Android & iPhone apps
+
+Native builds use [EAS Build](https://docs.expo.dev/build/introduction/)
+(Expo's build service; free tier available). Profiles are in `eas.json`:
+
+| Profile | What you get |
+|---|---|
+| `preview` | Android `.apk` you can install directly on a phone; iOS simulator build |
+| `production` | Android App Bundle for Google Play; iOS build for the App Store (needs an Apple Developer account) |
+
+One-time setup:
+
+```bash
+npm install -g eas-cli
+eas login
+eas init                      # links this project to your Expo account
+eas env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-PROJECT.supabase.co --environment preview --environment production --visibility plaintext
+eas env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value YOUR-ANON-KEY --environment preview --environment production --visibility plaintext
+```
+
+Build an Android test app:
+
+```bash
+eas build --profile preview --platform android
+```
+
+**Address map on Android:** the map uses Google Maps, which needs an API key
+([Google Cloud → Maps SDK for Android](https://developers.google.com/maps/documentation/android-sdk/get-api-key)).
+Add it with `eas env:create --name GOOGLE_MAPS_API_KEY --value ... --environment preview --environment production --visibility sensitive`.
+Without it the app still works: the map is replaced by a note to type the
+address. iPhone uses Apple Maps and needs no key.
+
+**App icons** are generated from the Ionicons fast-food glyph:
+`python scripts/generate-icons.py` (needs Pillow).
 
 ---
 

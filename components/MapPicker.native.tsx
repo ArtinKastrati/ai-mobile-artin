@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import MapView from 'react-native-maps';
+import Constants from 'expo-constants';
+import { usePreferences } from '@/context/PreferencesContext';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '@/hooks/useColors';
 import { haptics } from '@/lib/haptics';
@@ -10,7 +12,31 @@ type Props = {
   onDragStateChange?: (dragging: boolean) => void;
 };
 
-export function MapPicker({ onAddressSelected, onDragStateChange }: Props) {
+// Android's map (Google Maps) needs an API key, set at build time through
+// app.config.js. Without one, show a note instead of a map that would crash.
+const mapAvailable = Platform.OS !== 'android' || Boolean(Constants.expoConfig?.extra?.hasGoogleMapsKey);
+
+export function MapPicker(props: Props) {
+  return mapAvailable ? <NativeMapPicker {...props} /> : <MapUnavailable />;
+}
+
+function MapUnavailable() {
+  const colors = useColors();
+  const { t } = usePreferences();
+  return (
+    <View style={[fallbackStyles.box, { borderColor: colors.border, backgroundColor: colors.card }]}>
+      <Ionicons name="map-outline" size={22} color={colors.muted} />
+      <Text style={[fallbackStyles.text, { color: colors.mutedForeground }]}>{t('addresses.mapUnavailable')}</Text>
+    </View>
+  );
+}
+
+const fallbackStyles = StyleSheet.create({
+  box: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1 },
+  text: { flex: 1, fontSize: 13, fontFamily: 'Nunito_600SemiBold' },
+});
+
+function NativeMapPicker({ onAddressSelected, onDragStateChange }: Props) {
   const colors = useColors();
   const [activeAddress, setActiveAddress] = useState('Locating address...');
   const [loading, setLoading] = useState(true);
