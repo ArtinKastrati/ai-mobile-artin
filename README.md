@@ -274,7 +274,22 @@ The app only reads the catalogue from Supabase; it never writes seed data itself
 
 ## Deployment
 
-The app runs as a web SPA via Metro bundler.
+The app is deployed to Vercel as a static web SPA. `vercel.json` sets the build:
+
+- **Build command:** `npm run build:web` (runs `expo export --platform web`)
+- **Output directory:** `dist`
+- All routes are rewritten to `index.html`, so links like `/restaurant/10` work.
+
+In **Vercel → Project → Settings → Environment Variables**, add
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (same values as your `.env`).
+They are baked into the app at build time, so redeploy after changing them.
+
+To test the production build locally:
+
+```bash
+npm run build:web
+npx serve -s dist
+```
 
 ---
 
