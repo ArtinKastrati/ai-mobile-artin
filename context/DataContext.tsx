@@ -358,10 +358,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setProfileDetails(await readStorage<ProfileDetails>('app_profile_details', DEFAULT_PROFILE));
 
     // Developer simulation state
-    const storedRole = await AsyncStorage.getItem('app_simulated_role').catch(() => null);
-    setSimulatedRoleState((storedRole as UserRole) || 'client');
-    const storedSimRestId = await AsyncStorage.getItem('app_simulated_rest_id').catch(() => null);
-    setSimulatedRestaurantIdState(storedSimRestId || '1');
+    // (saved with JSON.stringify by setSimulatedRole, so read them back the same way)
+    const storedRole = await readStorage<string>('app_simulated_role', 'client');
+    const validRoles: UserRole[] = ['client', 'admin', 'restaurant_admin', 'employee'];
+    setSimulatedRoleState(validRoles.includes(storedRole as UserRole) ? (storedRole as UserRole) : 'client');
+    setSimulatedRestaurantIdState(String(await readStorage<string>('app_simulated_rest_id', '1')));
 
     setIsLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps

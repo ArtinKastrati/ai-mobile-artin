@@ -347,6 +347,9 @@ export const translations = {
       markAllRead: 'Mark all as read',
     },
     admin: {
+      feeAndMin: 'Fee: {fee} · Min: {min}',
+      multiSelect: 'Multi-select',
+      restaurantCategories: 'Categories (for search & home) *',
       customizationOptions: 'CUSTOMIZATION OPTIONS',
       optionNamePlaceholder: 'Option name',
       other: 'Other',
@@ -757,6 +760,9 @@ export const translations = {
       markAllRead: 'Shëno të gjitha si të lexuara',
     },
     admin: {
+      feeAndMin: 'Dërgimi: {fee} · Min: {min}',
+      multiSelect: 'Zgjedhje e shumëfishtë',
+      restaurantCategories: 'Kategoritë (për kërkim dhe faqen kryesore) *',
       customizationOptions: 'OPSIONET E PËRSHTATJES',
       optionNamePlaceholder: 'Emri i opsionit',
       other: 'Tjetër',
