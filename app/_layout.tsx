@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CartProvider } from '@/context/CartContext';
+import { AlertHost } from '@/components/AlertHost';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { queryClient } from '@/lib/queryClient';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
@@ -101,6 +102,7 @@ function AppContent() {
         <Stack.Screen name="profile/help" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/legal" options={{ animation: 'slide_from_right' }} />
       </Stack>
+      {Platform.OS === 'web' && <AlertHost />}
     </KeyboardProvider>
   );
 }
