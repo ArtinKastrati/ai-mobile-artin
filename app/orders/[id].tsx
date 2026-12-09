@@ -113,30 +113,6 @@ export default function OrderTrackingScreen() {
     }
   };
 
-  const handleCallDriver = () => {
-    haptics.light();
-    Alert.alert(
-      t('orders.callCourier'),
-      t('orders.callCourierConfirm'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('orders.call'), onPress: () => haptics.medium() }
-      ]
-    );
-  };
-
-  const handleMessageDriver = () => {
-    haptics.light();
-    Alert.alert(
-      t('orders.messageCourier'),
-      t('orders.messageCourierConfirm'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('orders.message'), onPress: () => haptics.medium() }
-      ]
-    );
-  };
-
   // Interpolate courier indicator position on the simulated map path
   const courierLeft = progressAnim.interpolate({
     inputRange: [0, 1],
@@ -316,23 +292,13 @@ export default function OrderTrackingScreen() {
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.courierRow}>
               <View style={[styles.courierAvatar, { backgroundColor: colors.primary }]}>
-                <Ionicons name="person" size={24} color="#fff" />
+                <Ionicons name="bicycle" size={24} color="#fff" />
               </View>
               <View style={styles.courierInfo}>
-                <Text style={[styles.courierName, { color: colors.foreground }]}>Blerand Krasniqi</Text>
-                <View style={styles.courierRatingRow}>
-                  <Ionicons name="star" size={12} color={colors.accent} />
-                  <Text style={[styles.courierRating, { color: colors.foreground }]}>4.9</Text>
-                  <Text style={[styles.courierVehicle, { color: colors.muted }]}>· Bicycle Courier</Text>
-                </View>
-              </View>
-              <View style={styles.courierActions}>
-                <TouchableOpacity onPress={handleCallDriver} style={[styles.courierBtn, { backgroundColor: colors.primaryLight }]}>
-                  <Ionicons name="call" size={18} color={colors.primary} />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleMessageDriver} style={[styles.courierBtn, { backgroundColor: colors.primaryLight }]}>
-                  <Ionicons name="chatbubble" size={18} color={colors.primary} />
-                </TouchableOpacity>
+                <Text style={[styles.courierName, { color: colors.foreground }]}>{t('orders.courierTitle')}</Text>
+                <Text style={[styles.courierVehicle, { color: colors.muted }]}>
+                  {order.status === 'on_the_way' ? t('orders.courierOnTheWay') : t('orders.courierPending')}
+                </Text>
               </View>
             </View>
           </View>
@@ -539,10 +505,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.1)',
     elevation: 3,
   },
   courierRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

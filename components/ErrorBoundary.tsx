@@ -1,16 +1,29 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reloadAppAsync } from 'expo';
 
+// This screen shows when the app itself has crashed, so it can't rely on the
+// language provider; it reads the saved language directly instead.
+const TEXT = {
+  en: { title: 'Something went wrong', subtitle: 'The app encountered an unexpected error.', restart: 'Restart App' },
+  sq: { title: 'Diçka shkoi keq', subtitle: 'Aplikacioni hasi në një gabim të papritur.', restart: 'Rinis Aplikacionin' },
+};
+
 function ErrorFallback() {
   const insets = useSafeAreaInsets();
+  const [lang, setLang] = useState<'en' | 'sq'>('en');
+  useEffect(() => {
+    AsyncStorage.getItem('user_language').then((l) => { if (l === 'sq') setLang('sq'); }).catch(() => {});
+  }, []);
+  const text = TEXT[lang];
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <Text style={styles.title}>Something went wrong</Text>
-      <Text style={styles.subtitle}>The app encountered an unexpected error.</Text>
+      <Text style={styles.title}>{text.title}</Text>
+      <Text style={styles.subtitle}>{text.subtitle}</Text>
       <TouchableOpacity style={styles.button} onPress={() => reloadAppAsync()}>
-        <Text style={styles.buttonText}>Restart App</Text>
+        <Text style={styles.buttonText}>{text.restart}</Text>
       </TouchableOpacity>
     </View>
   );

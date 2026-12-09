@@ -131,7 +131,7 @@ export function MapPicker({ onAddressSelected, onDragStateChange }: Props) {
 
         {/* Central Overlay Pin (fixed in middle of map viewport) */}
         {!loading && (
-          <View style={styles.pinWrapper} pointerEvents="none">
+          <View style={[styles.pinWrapper, { pointerEvents: 'none' }]}>
             <View style={[styles.pinCircle, { backgroundColor: colors.primary }]}>
               <Ionicons name="location" size={16} color="#fff" />
             </View>
@@ -179,10 +179,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.2)',
     elevation: 4,
   },
   pinLine: {

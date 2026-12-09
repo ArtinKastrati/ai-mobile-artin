@@ -33,6 +33,7 @@ function AppContent() {
   }
 
   const { session, loading: authLoading, isGuestMode } = useAuth();
+  const { t } = usePreferences();
   const segments = useSegments();
   const { orders, isOffline } = useData();
   const { showNotification } = useNotification();
@@ -85,7 +86,7 @@ function AppContent() {
       {isOffline && (
         <View style={layoutStyles.offlineBanner}>
           <Ionicons name="cloud-offline-outline" size={16} color="#fff" />
-          <Text style={layoutStyles.offlineText}>No internet connection — showing cached data</Text>
+          <Text style={layoutStyles.offlineText}>{t('common.offlineBanner')}</Text>
         </View>
       )}
       <Stack screenOptions={{ headerShown: false }}>

@@ -113,8 +113,8 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
         if (group.required && selected.length === 0) {
           haptics.notificationError();
           Alert.alert(
-            t('common.error') || 'Selection Required',
-            `Please make a selection for "${group.title}".`
+            t('customize.selectionRequired'),
+            t('customize.selectionRequiredMsg', { group: group.title })
           );
           return;
         }
@@ -201,7 +201,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
                         { backgroundColor: group.required ? `${colors.primary}12` : `${colors.muted}15` }
                       ]}>
                         <Text style={[styles.reqText, { color: group.required ? colors.primary : colors.muted }]}>
-                          {group.required ? 'Required' : 'Optional'}
+                          {group.required ? t('customize.required') : t('customize.optional')}
                         </Text>
                       </View>
                     </View>
@@ -244,7 +244,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
               {/* Special Instructions */}
               <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.groupTitle, { color: colors.foreground, marginBottom: 8 }]}>
-                  Special Instructions
+                  {t('customize.specialInstructions')}
                 </Text>
                 <TextInput
                   style={[
@@ -255,7 +255,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
                       borderColor: focusedInput ? colors.primary : colors.border,
                     }
                   ]}
-                  placeholder="No onions, extra dressing, etc."
+                  placeholder={t('customize.instructionsPlaceholder')}
                   placeholderTextColor={colors.muted}
                   value={instructions}
                   onChangeText={setInstructions}
@@ -446,10 +446,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
+        boxShadow: '0px -2px 10px rgba(0, 0, 0, 0.06)',
       },
       android: { elevation: 8 },
       web: { boxShadow: '0 -2px 10px rgba(0,0,0,0.06)' },

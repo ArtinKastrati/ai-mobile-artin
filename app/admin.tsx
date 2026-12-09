@@ -978,7 +978,7 @@ export default function AdminScreen() {
               {/* ── Modifier / Customization Groups ── */}
               <View style={styles.formGroup}>
                 <View style={styles.modGroupHeader}>
-                  <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>CUSTOMIZATION OPTIONS</Text>
+                  <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>{t('admin.customizationOptions')}</Text>
                   <TouchableOpacity onPress={addModifierGroup} style={styles.addGroupBtn}>
                     <Ionicons name="add-circle" size={18} color={colors.primary} />
                     <Text style={[styles.addGroupBtnText, { color: colors.primary }]}>{t('admin.addGroup')}</Text>
@@ -1062,7 +1062,7 @@ export default function AdminScreen() {
                         <View key={choiceIdx} style={styles.choiceRow}>
                           <TextInput
                             style={[styles.choiceNameInput, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
-                            placeholder="Emri i opsionit"
+                            placeholder={t('admin.optionNamePlaceholder')}
                             placeholderTextColor={colors.muted}
                             value={choice.name}
                             onChangeText={v => updateChoice(groupIdx, choiceIdx, { name: v })}
@@ -1401,10 +1401,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 12,
     borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.05)',
     elevation: 1,
   },
   statLabel: { fontSize: 10, fontFamily: 'Nunito_700Bold', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },

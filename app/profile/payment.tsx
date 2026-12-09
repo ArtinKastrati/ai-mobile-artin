@@ -181,11 +181,11 @@ export default function PaymentMethodsScreen() {
               <Text style={styles.creditCardNumber}>{item.cardNumber}</Text>
               <View style={styles.creditCardFooter}>
                 <View>
-                  <Text style={styles.cardFooterLabel}>CARDHOLDER</Text>
+                  <Text style={styles.cardFooterLabel}>{t('payment.cardholderShort')}</Text>
                   <Text style={styles.cardFooterValue} numberOfLines={1}>{item.cardholderName.toUpperCase()}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.cardFooterLabel}>EXPIRES</Text>
+                  <Text style={styles.cardFooterLabel}>{t('payment.expiresShort')}</Text>
                   <Text style={styles.cardFooterValue}>{item.expiryDate}</Text>
                 </View>
               </View>
@@ -345,10 +345,7 @@ const styles = StyleSheet.create({
   cardContainer: {
     borderRadius: 18,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
+    boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.1)',
     elevation: 4,
   },
   creditCardBackground: {
@@ -376,10 +373,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 16,
     borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
+    boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.15)',
     elevation: 6,
   },
   floatingBtnText: { color: '#fff', fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },

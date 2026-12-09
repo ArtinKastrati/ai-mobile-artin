@@ -114,7 +114,7 @@ export default function SearchScreen() {
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {results.restaurants.length > 0 && (
             <>
-              <Text style={[styles.sectionHeader, { color: colors.mutedForeground }]}>RESTORANTET</Text>
+              <Text style={[styles.sectionHeader, { color: colors.mutedForeground }]}>{t('search.restaurantsHeader')}</Text>
               {results.restaurants.map((r) => (
                 <RestaurantCard
                   key={r.id}
@@ -127,7 +127,7 @@ export default function SearchScreen() {
           {results.dishes.length > 0 && (
             <>
               <Text style={[styles.sectionHeader, { color: colors.mutedForeground, marginTop: results.restaurants.length > 0 ? 16 : 0 }]}>
-                USHQIMET
+                {t('search.dishesHeader')}
               </Text>
               {results.dishes.map((dish) => {
                 const rest = restaurants.find((r) => r.id === dish.restaurantId);

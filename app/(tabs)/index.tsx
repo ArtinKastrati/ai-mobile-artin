@@ -146,9 +146,7 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Refresh done pill */}
       {showDone && (
-        <Animated.View style={[styles.refreshPill, { opacity: refreshBannerOpacity, backgroundColor: colors.primary }]}
-          pointerEvents="none"
-        >
+        <Animated.View style={[styles.refreshPill, { opacity: refreshBannerOpacity, backgroundColor: colors.primary, pointerEvents: 'none' }]}>
           <Ionicons name="checkmark-circle" size={15} color="#fff" />
           <Text style={styles.refreshPillText}>{t('home.refreshed')}</Text>
         </Animated.View>
@@ -375,10 +373,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     zIndex: 100,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.15)',
     elevation: 6,
   },
   refreshPillText: { color: '#fff', fontSize: 13, fontFamily: 'Nunito_700Bold' },
@@ -415,10 +410,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
+        boxShadow: '0px 1px 5px rgba(0, 0, 0, 0.05)',
       },
       android: { elevation: 1 },
       web: { boxShadow: '0 1px 5px rgba(0,0,0,0.05)' },
