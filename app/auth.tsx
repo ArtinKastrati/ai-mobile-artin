@@ -9,8 +9,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -37,17 +37,17 @@ export default function AuthScreen() {
   const friendlyError = (raw: string): string => {
     const r = raw.toLowerCase();
     if (r.includes('rate limit') || r.includes('email rate'))
-      return 'Supabase ka arritur limitin e emailave.\n\nZgjidhja: Shko te Supabase Dashboard → Authentication → Settings → çaktivizo "Enable email confirmations". Pastaj provoni përsëri.';
+      return t('auth.errRateLimit');
     if (r.includes('invalid login') || r.includes('invalid credentials'))
-      return 'Email ose fjalëkalimi është i gabuar.';
+      return t('auth.errInvalidLogin');
     if (r.includes('already registered') || r.includes('already been registered'))
-      return 'Ky email është tashmë i regjistruar. Provo të kyçesh.';
+      return t('auth.errAlreadyRegistered');
     if (r.includes('password') && r.includes('6'))
-      return 'Fjalëkalimi duhet të ketë të paktën 6 karaktere.';
+      return t('auth.errPasswordLength');
     if (r.includes('invalid email') || r.includes('valid email'))
-      return 'Adresa email nuk është e vlefshme.';
+      return t('auth.errInvalidEmail');
     if (r.includes('network') || r.includes('fetch'))
-      return 'Nuk ka lidhje interneti. Kontrollo rrjetin tënd.';
+      return t('auth.errNetwork');
     return raw;
   };
 
@@ -80,7 +80,7 @@ export default function AuthScreen() {
           } else {
             Alert.alert(
               t('auth.accountCreated'),
-              'Llogaria u krijua! Konfirmo emailin tënd pastaj kyçu.',
+              t('auth.accountCreatedConfirm'),
               [{ text: t('common.ok'), onPress: () => setMode('signin') }]
             );
           }
@@ -106,7 +106,7 @@ export default function AuthScreen() {
             }}
             style={styles.guestBtn}
           >
-            <Text style={[styles.guestText, { color: colors.muted }]}>Vazhdo si vizitor</Text>
+            <Text style={[styles.guestText, { color: colors.muted }]}>{t('auth.continueAsGuest')}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </TouchableOpacity>
         </View>

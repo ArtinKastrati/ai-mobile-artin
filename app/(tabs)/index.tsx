@@ -150,7 +150,7 @@ export default function HomeScreen() {
           pointerEvents="none"
         >
           <Ionicons name="checkmark-circle" size={15} color="#fff" />
-          <Text style={styles.refreshPillText}>U përditësua</Text>
+          <Text style={styles.refreshPillText}>{t('home.refreshed')}</Text>
         </Animated.View>
       )}
       <ScrollView
@@ -163,7 +163,7 @@ export default function HomeScreen() {
             onRefresh={handleRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
-            title="Duke u përditësuar..."
+            title={t('home.refreshing')}
             titleColor={colors.muted}
           />
         }

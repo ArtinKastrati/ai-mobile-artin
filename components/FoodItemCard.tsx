@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
@@ -84,7 +85,7 @@ export function FoodItemCard({ item, restaurant }: Props) {
               {item.description}
             </Text>
             <Text style={[styles.price, { color: colors.foreground }]}>
-              ${item.price.toFixed(2)}
+              €{item.price.toFixed(2)}
             </Text>
           </View>
           <View style={styles.imageSection}>

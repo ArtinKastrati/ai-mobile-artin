@@ -44,11 +44,13 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
           <View style={styles.metaItem}>
             <Ionicons name="star" size={13} color={colors.accent} />
             <Text style={[styles.metaText, { color: colors.foreground }]}>
-              {restaurant.rating}
+              {restaurant.reviewCount > 0 ? restaurant.rating : t('restaurant.newRating')}
             </Text>
-            <Text style={[styles.metaTextMuted, { color: colors.muted }]}>
-              ({restaurant.reviewCount})
-            </Text>
+            {restaurant.reviewCount > 0 ? (
+              <Text style={[styles.metaTextMuted, { color: colors.muted }]}>
+                ({restaurant.reviewCount})
+              </Text>
+            ) : null}
           </View>
           <View style={styles.dot} />
           <View style={styles.metaItem}>
@@ -61,7 +63,7 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
             <>
               <View style={styles.dot} />
               <Text style={[styles.metaText, { color: colors.muted }]}>
-                {t('restaurant.delivery', { fee: '$' + restaurant.deliveryFee.toFixed(2) })}
+                {t('restaurant.delivery', { fee: '€' + restaurant.deliveryFee.toFixed(2) })}
               </Text>
             </>
           )}

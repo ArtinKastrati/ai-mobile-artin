@@ -34,10 +34,11 @@ export function ReviewModal({ visible, onClose, orderId, restaurantId, restauran
   const [comment, setComment] = useState('');
   const [focused, setFocused] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    const { error } = await submitReview(restaurantId, rating, comment);
+    if (error) return; // the error has already been shown to the user
     haptics.notificationSuccess();
-    submitReview(restaurantId, rating, comment);
-    markOrderReviewed(orderId);
+    await markOrderReviewed(orderId);
     onClose();
     setComment('');
     setRating(5);

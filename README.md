@@ -129,8 +129,8 @@ create table public.restaurants (
   description text
 );
 
--- RLS disabled: restaurants are public catalogue data — the app seeds and manages them directly
-alter table public.restaurants disable row level security;
+-- Access rules (public read, admin-only write) are added in step 8
+alter table public.restaurants enable row level security;
 ```
 
 #### 3. Menu Items
@@ -148,8 +148,8 @@ create table public.menu_items (
   modifier_groups jsonb
 );
 
--- RLS disabled: menu items are public catalogue data — the app seeds and manages them directly
-alter table public.menu_items disable row level security;
+-- Access rules (public read, admin / restaurant manager write) are added in step 8
+alter table public.menu_items enable row level security;
 ```
 
 #### 4. Orders
@@ -204,8 +204,7 @@ alter table public.reviews enable row level security;
 create policy "Public read" on public.reviews
   for select using (true);
 
-create policy "Anyone can insert reviews" on public.reviews
-  for insert with check (true);
+-- Insert rule (signed-in users post as themselves) is added in step 8
 ```
 
 #### 6. Favorites
@@ -240,7 +239,23 @@ create policy "Users manage own addresses" on public.user_addresses
   for all using (auth.uid() = user_id);
 ```
 
-#### 8. Promote a user to Admin
+#### 8. Security rules (required)
+
+Run the whole of [`supabase/security-fix.sql`](supabase/security-fix.sql) in the SQL Editor. It:
+
+- stops users from changing their own `role` (only admins can)
+- makes restaurants / menu items read-only except for admins and that restaurant's manager
+- makes reviews post under the signed-in user only, and keeps each restaurant's rating and review count in sync automatically
+- lets customers only mark their own orders as reviewed; status changes are for admins and that restaurant's staff
+- lets restaurant managers and employees see their restaurant's orders
+
+It is safe to run again, and it also fixes a database created with an older version of this README.
+
+#### 9. Seed data
+
+Run [`supabase/seed.sql`](supabase/seed.sql) in the SQL Editor to add the restaurants, menu items and sample reviews. After changing `data/mockData.ts`, regenerate it with `node supabase/generate-seed.js`.
+
+#### 10. Promote a user to Admin
 
 ```sql
 update public.profiles set role = 'admin' where email = 'your@email.com';
@@ -255,7 +270,7 @@ npx expo start --web --port 8081
 npx expo start
 ```
 
-The app auto-seeds restaurants, menu items, and reviews into Supabase on first launch. Subsequent starts read directly from the database.
+The app only reads the catalogue from Supabase; it never writes seed data itself. If Supabase can't be reached, it shows the bundled catalogue from `data/mockData.ts` so the app is still browsable.
 
 ## Deployment
 

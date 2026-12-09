@@ -6,10 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Alert,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -82,11 +82,11 @@ export default function CheckoutScreen() {
   const handlePlaceOrder = async () => {
     if (!session) {
       Alert.alert(
-        'Sign In Required',
-        'You need to be signed in to place an order.',
+        t('common.signInRequired'),
+        t('checkout.signInToOrder'),
         [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Sign In', onPress: () => router.push('/auth') },
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('auth.signIn'), onPress: () => router.push('/auth') },
         ]
       );
       return;
@@ -101,7 +101,7 @@ export default function CheckoutScreen() {
     if (restaurant && total < restaurant.minOrder) {
       Alert.alert(
         t('checkout.minOrderTitle'),
-        t('checkout.minOrderMessage', { min: restaurant.minOrder.toFixed(2) })
+        t('checkout.minOrderMessage', { min: '€' + restaurant.minOrder.toFixed(2) })
       );
       return;
     }
@@ -129,8 +129,13 @@ export default function CheckoutScreen() {
       specialInstructions: item.specialInstructions,
     }));
 
-    addOrder(
-      restaurant?.id ?? '1',
+    if (!restaurant) {
+      setLoading(false);
+      return;
+    }
+
+    const { error } = await addOrder(
+      restaurant.id,
       orderItems,
       grandTotal,
       selectedAddress.label,
@@ -141,8 +146,11 @@ export default function CheckoutScreen() {
       itemsRaw
     );
 
-    await new Promise((r) => setTimeout(r, 1500));
     setLoading(false);
+    if (error) {
+      Alert.alert(t('common.error'), t('checkout.orderFailed', { error }));
+      return;
+    }
     clearCart();
     Alert.alert(
       t('checkout.orderPlaced'),

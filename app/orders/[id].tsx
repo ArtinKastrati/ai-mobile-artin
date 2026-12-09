@@ -6,9 +6,9 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
-  Alert,
   Animated,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -358,7 +358,7 @@ export default function OrderTrackingScreen() {
                 style={[styles.reviewPromptBtn, { backgroundColor: colors.primary }]}
                 activeOpacity={0.88}
               >
-                <Text style={styles.reviewPromptBtnText}>Write Review</Text>
+                <Text style={styles.reviewPromptBtnText}>{t('orders.writeReview')}</Text>
               </TouchableOpacity>
             </View>
           </View>

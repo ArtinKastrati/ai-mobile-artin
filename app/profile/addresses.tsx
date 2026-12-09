@@ -7,11 +7,11 @@ import {
   FlatList,
   Modal,
   TextInput,
-  Alert,
   Platform,
   ScrollView,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -88,7 +88,7 @@ export default function AddressesScreen() {
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             haptics.heavy();
@@ -219,7 +219,7 @@ export default function AddressesScreen() {
               </View>
 
               <View style={styles.formGroup}>
-                <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>Locate on Map</Text>
+                <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>{t('addresses.locateOnMap')}</Text>
                 <MapPicker
                   onAddressSelected={(address) => setDetails(address)}
                   onDragStateChange={(dragging) => setScrollEnabled(!dragging)}

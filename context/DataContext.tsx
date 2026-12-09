@@ -4,6 +4,7 @@ import { Restaurant, MenuItem, RESTAURANTS, MENU_ITEMS } from '@/data/mockData';
 import { UserRole } from './AuthContext';
 import { SelectedModifier } from './CartContext';
 import { supabase } from '@/lib/supabase';
+import { Alert } from '@/lib/alert';
 
 export type OrderItemRecord = {
   menuItemId: string;
@@ -65,55 +66,9 @@ const DEFAULT_REVIEWS: Review[] = [
   { id: 'rev4', restaurantId: '2', userName: 'Elena D.', rating: 4, comment: 'Very tasty Margherita, took slightly longer than expected.', date: '5 days ago' },
 ];
 
-const DEFAULT_ORDERS: Order[] = [
-  {
-    id: 'o1',
-    restaurantId: '1',
-    items: ['Classic Smash Burger', 'Crispy Fries'],
-    total: 17.98,
-    status: 'delivered',
-    date: 'Today, 12:30 PM',
-    addressLabel: 'Home',
-    addressDetails: 'Rruga Nëna Terezë, Pristina',
-    paymentMethod: 'Cash on Delivery',
-  },
-  {
-    id: 'o2',
-    restaurantId: '2',
-    items: ['Margherita', 'Diavola'],
-    total: 35.98,
-    status: 'on_the_way',
-    date: 'Today, 1:15 PM',
-    addressLabel: 'Work',
-    addressDetails: 'Rruga B, Pristina',
-    paymentMethod: 'Visa •••• 4321',
-  },
-  {
-    id: 'o3',
-    restaurantId: '3',
-    items: ['Dragon Roll', 'Salmon Nigiri (x2)'],
-    total: 25.98,
-    status: 'preparing',
-    date: 'Yesterday, 7:45 PM',
-    addressLabel: 'Home',
-    addressDetails: 'Rruga Nëna Terezë, Pristina',
-    paymentMethod: 'Cash on Delivery',
-  },
-];
-
-const DEFAULT_ADDRESSES: Address[] = [
-  { id: 'a1', label: '🏠 Home', details: 'Rruga Nëna Terezë, Kati 3, Pristina', notes: 'Kodi i hyrjes 4321' },
-  { id: 'a2', label: '🏢 Work', details: 'Rruga B, Ndërtesa A2, Pristina', notes: 'Lëre te recepsioni' },
-];
-
-const DEFAULT_PAYMENTS: PaymentMethod[] = [
-  { id: 'p1', cardholderName: 'Artin Kastrati', cardNumber: '•••• •••• •••• 4321', expiryDate: '12/28', cardType: 'Visa' },
-];
-
 const DEFAULT_PROFILE: ProfileDetails = {
-  fullName: 'Artin Kastrati',
-  email: 'artin@test.com',
-  avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop',
+  fullName: '',
+  email: '',
 };
 
 // ── Supabase row mappers ──────────────────────────────────────────────────────
@@ -179,7 +134,47 @@ function mapDbReview(r: any): Review {
   };
 }
 
+
+function mapDbAddress(a: any): Address {
+  return {
+    id: a.id,
+    label: a.label,
+    details: a.details,
+    notes: a.notes ?? undefined,
+  };
+}
+
+function restaurantToRow(r: Restaurant) {
+  return {
+    name: r.name,
+    cuisine: r.cuisine,
+    delivery_time: r.deliveryTime,
+    delivery_fee: r.deliveryFee,
+    min_order: r.minOrder,
+    image_url: r.imageUrl,
+    categories: r.categories,
+    featured: r.featured ?? false,
+    price_range: r.priceRange,
+    description: r.description,
+  };
+}
+
+function menuItemToRow(m: MenuItem) {
+  return {
+    restaurant_id: m.restaurantId,
+    name: m.name,
+    description: m.description,
+    price: m.price,
+    image_url: m.imageUrl,
+    category: m.category,
+    popular: m.popular ?? false,
+    modifier_groups: m.modifierGroups ?? null,
+  };
+}
+
 // ── Context type ──────────────────────────────────────────────────────────────
+
+type Result = { error: string | null };
 
 interface DataContextType {
   restaurants: Restaurant[];
@@ -194,12 +189,12 @@ interface DataContextType {
   isLoading: boolean;
   isOffline: boolean;
   refreshData: () => Promise<void>;
-  addMenuItem: (item: Omit<MenuItem, 'id'>) => void;
-  updateMenuItem: (item: MenuItem) => void;
-  deleteMenuItem: (id: string) => void;
-  addRestaurant: (restaurant: Omit<Restaurant, 'id'>) => void;
-  updateRestaurant: (restaurant: Restaurant) => void;
-  deleteRestaurant: (id: string) => void;
+  addMenuItem: (item: Omit<MenuItem, 'id'>) => Promise<Result>;
+  updateMenuItem: (item: MenuItem) => Promise<Result>;
+  deleteMenuItem: (id: string) => Promise<Result>;
+  addRestaurant: (restaurant: Omit<Restaurant, 'id'>) => Promise<Result>;
+  updateRestaurant: (restaurant: Restaurant) => Promise<Result>;
+  deleteRestaurant: (id: string) => Promise<Result>;
   addOrder: (
     restaurantId: string,
     items: string[],
@@ -210,8 +205,8 @@ interface DataContextType {
     promoCodeUsed?: string,
     paymentMethod?: string,
     itemsRaw?: OrderItemRecord[]
-  ) => void;
-  updateOrderStatus: (id: string, status: Order['status']) => void;
+  ) => Promise<Result>;
+  updateOrderStatus: (id: string, status: Order['status']) => Promise<Result>;
   toggleFavorite: (restaurantId: string) => void;
   addAddress: (address: Omit<Address, 'id'>) => void;
   updateAddress: (address: Address) => void;
@@ -221,10 +216,10 @@ interface DataContextType {
   updateProfileDetails: (profile: ProfileDetails) => void;
   setSimulatedRole: (role: UserRole) => void;
   setSimulatedRestaurantId: (id: string) => void;
-  submitReview: (restaurantId: string, rating: number, comment: string) => void;
-  markOrderReviewed: (orderId: string) => void;
+  submitReview: (restaurantId: string, rating: number, comment: string) => Promise<Result>;
+  markOrderReviewed: (orderId: string) => Promise<Result>;
   reviews: Review[];
-  resetData: () => void;
+  resetData: () => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
@@ -246,243 +241,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [simulatedRestaurantId, setSimulatedRestaurantIdState] = useState<string>('1');
 
   const getCurrentUserId = async (): Promise<string | null> => {
-    const { data } = await supabase.auth.getUser();
-    return data.user?.id ?? null;
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
   };
-
-  const fetchUserSpecificData = async (userId: string) => {
-    try {
-      const { data: ordersData } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-      if (ordersData) setOrders(ordersData.map(mapDbOrder));
-
-      const { data: favsData } = await supabase
-        .from('user_favorites')
-        .select('restaurant_id')
-        .eq('user_id', userId);
-      if (favsData) setFavorites(favsData.map((f: any) => f.restaurant_id));
-
-      const { data: addrData } = await supabase
-        .from('user_addresses')
-        .select('*')
-        .eq('user_id', userId);
-      if (addrData && addrData.length > 0) {
-        setAddresses(addrData.map((a: any) => ({
-          id: a.id,
-          label: a.label,
-          details: a.details,
-          notes: a.notes ?? undefined,
-        })));
-      }
-    } catch (e) {
-      console.error('DataContext: error fetching user data', e);
-    }
-  };
-
-  // ── Seeding helpers ────────────────────────────────────────────────────────
-
-  const seedRestaurantsToSupabase = async () => {
-    const rows = RESTAURANTS.map((r) => ({
-      id: r.id,
-      name: r.name,
-      cuisine: r.cuisine,
-      rating: r.rating,
-      review_count: r.reviewCount,
-      delivery_time: r.deliveryTime,
-      delivery_fee: r.deliveryFee,
-      min_order: r.minOrder,
-      image_url: r.imageUrl,
-      categories: r.categories,
-      featured: r.featured ?? false,
-      price_range: r.priceRange,
-      description: r.description,
-    }));
-    await supabase.from('restaurants').upsert(rows, { onConflict: 'id' });
-  };
-
-  const seedMenuItemsToSupabase = async () => {
-    const rows = MENU_ITEMS.map((m) => ({
-      id: m.id,
-      restaurant_id: m.restaurantId,
-      name: m.name,
-      description: m.description,
-      price: m.price,
-      image_url: m.imageUrl,
-      category: m.category,
-      popular: m.popular ?? false,
-      modifier_groups: m.modifierGroups ?? null,
-    }));
-    await supabase.from('menu_items').upsert(rows, { onConflict: 'id' });
-  };
-
-  const seedReviewsToSupabase = async () => {
-    const rows = DEFAULT_REVIEWS.map((r) => ({
-      id: r.id,
-      restaurant_id: r.restaurantId,
-      user_name: r.userName,
-      rating: r.rating,
-      comment: r.comment,
-      date: r.date,
-    }));
-    await supabase.from('reviews').upsert(rows, { onConflict: 'id' });
-  };
-
-  // ── Auth state change listener ───────────────────────────────────────────────
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session?.user) {
-        await fetchUserSpecificData(session.user.id);
-      } else if (event === 'SIGNED_OUT') {
-        setOrders([]);
-        setFavorites([]);
-        setAddresses([]);
-        saveToStorage('app_orders', []);
-        saveToStorage('app_favorites', []);
-        saveToStorage('app_addresses', []);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  // ── Initial load + manual refresh ───────────────────────────────────────────
-
-  const loadData = useCallback(async () => {
-    try {
-        // Always upsert mock data so new restaurants/items appear immediately
-        await seedRestaurantsToSupabase();
-        await seedMenuItemsToSupabase();
-
-        // Restaurants ─ fetch all from Supabase (includes admin-added ones too)
-        const { data: restData, error: restErr } = await supabase
-          .from('restaurants')
-          .select('*')
-          .order('name');
-
-        if (!restErr && restData && restData.length > 0) {
-          setRestaurants(restData.map(mapDbRestaurant));
-        } else {
-          setRestaurants(RESTAURANTS);
-        }
-
-        // Menu items ─ fetch all from Supabase
-        const { data: menuData, error: menuErr } = await supabase
-          .from('menu_items')
-          .select('*');
-
-        if (!menuErr && menuData && menuData.length > 0) {
-          setMenuItems(menuData.map(mapDbMenuItem));
-        } else {
-          setMenuItems(MENU_ITEMS);
-        }
-
-        // Reviews ─ fetch from Supabase, seed if empty
-        const { data: reviewsData, error: reviewErr } = await supabase
-          .from('reviews')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (!reviewErr && reviewsData && reviewsData.length > 0) {
-          setReviews(reviewsData.map(mapDbReview));
-        } else {
-          await seedReviewsToSupabase();
-          setReviews(DEFAULT_REVIEWS);
-        }
-
-        // User-specific data ─ requires authenticated session
-        const userId = await getCurrentUserId();
-
-        // Orders
-        if (userId) {
-          const { data: ordersData, error: ordersErr } = await supabase
-            .from('orders')
-            .select('*')
-            .eq('user_id', userId)
-            .order('created_at', { ascending: false });
-
-          if (!ordersErr && ordersData) {
-            setOrders(ordersData.map(mapDbOrder));
-          } else {
-            // Authenticated users always start empty on Supabase failure — never show fake orders
-            setOrders([]);
-          }
-        } else {
-          // Guest — no orders
-          setOrders([]);
-        }
-
-        // Favorites
-        if (userId) {
-          const { data: favsData } = await supabase
-            .from('user_favorites')
-            .select('restaurant_id')
-            .eq('user_id', userId);
-
-          setFavorites(favsData ? favsData.map((f: any) => f.restaurant_id) : []);
-        } else {
-          const stored = await AsyncStorage.getItem('app_favorites');
-          setFavorites(stored ? JSON.parse(stored) : []);
-        }
-
-        // Addresses
-        if (userId) {
-          const { data: addrData, error: addrErr } = await supabase
-            .from('user_addresses')
-            .select('*')
-            .eq('user_id', userId);
-
-          if (!addrErr && addrData && addrData.length > 0) {
-            setAddresses(addrData.map((a: any) => ({
-              id: a.id,
-              label: a.label,
-              details: a.details,
-              notes: a.notes ?? undefined,
-            })));
-          } else {
-            const stored = await AsyncStorage.getItem('app_addresses');
-            setAddresses(stored ? JSON.parse(stored) : DEFAULT_ADDRESSES);
-          }
-        } else {
-          const stored = await AsyncStorage.getItem('app_addresses');
-          setAddresses(stored ? JSON.parse(stored) : DEFAULT_ADDRESSES);
-        }
-
-        // Payment methods ─ local only (do not store card data in DB)
-        const storedPay = await AsyncStorage.getItem('app_payment_methods');
-        setPaymentMethods(storedPay ? JSON.parse(storedPay) : DEFAULT_PAYMENTS);
-
-        // Profile details (local cache; authoritative data is in Supabase profiles)
-        const storedProfile = await AsyncStorage.getItem('app_profile_details');
-        setProfileDetails(storedProfile ? JSON.parse(storedProfile) : DEFAULT_PROFILE);
-
-        // Developer simulation state
-        const storedRole = await AsyncStorage.getItem('app_simulated_role');
-        setSimulatedRoleState((storedRole as UserRole) || 'client');
-        const storedSimRestId = await AsyncStorage.getItem('app_simulated_rest_id');
-        setSimulatedRestaurantIdState(storedSimRestId || '1');
-
-      } catch (e) {
-        console.error('DataContext: error loading data', e);
-        setIsOffline(true);
-        setRestaurants(RESTAURANTS);
-        setMenuItems(MENU_ITEMS);
-        setOrders(DEFAULT_ORDERS);
-        setFavorites([]);
-        setAddresses(DEFAULT_ADDRESSES);
-        setPaymentMethods(DEFAULT_PAYMENTS);
-        setProfileDetails(DEFAULT_PROFILE);
-        setSimulatedRoleState('client');
-        setSimulatedRestaurantIdState('1');
-        setReviews(DEFAULT_REVIEWS);
-      } finally {
-        setIsLoading(false);
-      }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => { loadData(); }, []);
 
   // ── Local storage helper ────────────────────────────────────────────────────
 
@@ -494,99 +255,165 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // ── Menu item CRUD ──────────────────────────────────────────────────────────
+  const readStorage = async <T,>(key: string, fallback: T): Promise<T> => {
+    try {
+      const stored = await AsyncStorage.getItem(key);
+      return stored ? (JSON.parse(stored) as T) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  /** Shows a database error to the user. Returns the result for callers. */
+  const report = (error: { message: string } | null, title = 'Error'): Result => {
+    if (error) {
+      console.error('DataContext:', error.message);
+      Alert.alert(title, error.message);
+      return { error: error.message };
+    }
+    return { error: null };
+  };
+
+  // ── User-specific data (orders, favorites, addresses) ──────────────────────
+
+  const fetchUserSpecificData = async (userId: string) => {
+    const [ordersRes, favsRes, addrRes] = await Promise.all([
+      supabase.from('orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+      supabase.from('user_favorites').select('restaurant_id').eq('user_id', userId),
+      supabase.from('user_addresses').select('*').eq('user_id', userId),
+    ]);
+    setOrders(ordersRes.data ? ordersRes.data.map(mapDbOrder) : []);
+    setFavorites(favsRes.data ? favsRes.data.map((f: any) => f.restaurant_id) : []);
+    setAddresses(addrRes.data ? addrRes.data.map(mapDbAddress) : []);
+  };
+
+  const loadGuestData = async () => {
+    setOrders([]);
+    setFavorites(await readStorage<string[]>('app_favorites', []));
+    setAddresses(await readStorage<Address[]>('app_addresses', []));
+  };
+
+  // ── Auth state change listener ───────────────────────────────────────────────
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // Defer Supabase calls out of the auth callback to avoid a known deadlock.
+      setTimeout(() => {
+        if (event === 'SIGNED_IN' && session?.user) {
+          fetchUserSpecificData(session.user.id).catch((e) =>
+            console.error('DataContext: error fetching user data', e)
+          );
+        } else if (event === 'SIGNED_OUT') {
+          setOrders([]);
+          setFavorites([]);
+          setAddresses([]);
+          AsyncStorage.multiRemove(['app_orders', 'app_favorites', 'app_addresses']).catch(() => {});
+        }
+      }, 0);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // ── Initial load + manual refresh ───────────────────────────────────────────
+
+  const loadData = useCallback(async () => {
+    try {
+      // Catalogue data. The database is seeded once with supabase/seed.sql;
+      // the app only reads it here.
+      const [restRes, menuRes, reviewsRes] = await Promise.all([
+        supabase.from('restaurants').select('*').order('name'),
+        supabase.from('menu_items').select('*'),
+        supabase.from('reviews').select('*').order('created_at', { ascending: false }),
+      ]);
+
+      if (restRes.error || menuRes.error) {
+        throw restRes.error ?? menuRes.error;
+      }
+
+      setIsOffline(false);
+      setRestaurants(restRes.data && restRes.data.length > 0 ? restRes.data.map(mapDbRestaurant) : RESTAURANTS);
+      setMenuItems(menuRes.data && menuRes.data.length > 0 ? menuRes.data.map(mapDbMenuItem) : MENU_ITEMS);
+      setReviews(reviewsRes.data ? reviewsRes.data.map(mapDbReview) : []);
+
+      // User-specific data
+      const userId = await getCurrentUserId();
+      if (userId) {
+        await fetchUserSpecificData(userId);
+      } else {
+        await loadGuestData();
+      }
+    } catch (e) {
+      // Offline / Supabase unreachable: show the bundled catalogue so the app
+      // is still browsable, but never invent orders or addresses.
+      console.error('DataContext: error loading data', e);
+      setIsOffline(true);
+      setRestaurants(RESTAURANTS);
+      setMenuItems(MENU_ITEMS);
+      setReviews(DEFAULT_REVIEWS);
+      setOrders([]);
+      await loadGuestData();
+    }
+
+    // Device-local data (both guests and signed-in users)
+    setPaymentMethods(await readStorage<PaymentMethod[]>('app_payment_methods', []));
+    setProfileDetails(await readStorage<ProfileDetails>('app_profile_details', DEFAULT_PROFILE));
+
+    // Developer simulation state
+    const storedRole = await AsyncStorage.getItem('app_simulated_role').catch(() => null);
+    setSimulatedRoleState((storedRole as UserRole) || 'client');
+    const storedSimRestId = await AsyncStorage.getItem('app_simulated_rest_id').catch(() => null);
+    setSimulatedRestaurantIdState(storedSimRestId || '1');
+
+    setIsLoading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { loadData(); }, []);
+
+  // ── Menu item CRUD (admin / restaurant manager) ─────────────────────────────
 
   const addMenuItem = async (item: Omit<MenuItem, 'id'>) => {
     const newItem: MenuItem = { ...item, id: 'm_' + Date.now() };
-    const updated = [...menuItems, newItem];
-    setMenuItems(updated);
-
-    await supabase.from('menu_items').insert({
-      id: newItem.id,
-      restaurant_id: newItem.restaurantId,
-      name: newItem.name,
-      description: newItem.description,
-      price: newItem.price,
-      image_url: newItem.imageUrl,
-      category: newItem.category,
-      popular: newItem.popular ?? false,
-      modifier_groups: newItem.modifierGroups ?? null,
-    });
+    const { error } = await supabase.from('menu_items').insert({ id: newItem.id, ...menuItemToRow(newItem) });
+    if (!error) setMenuItems((prev) => [...prev, newItem]);
+    return report(error);
   };
 
   const updateMenuItem = async (item: MenuItem) => {
-    const updated = menuItems.map((m) => (m.id === item.id ? item : m));
-    setMenuItems(updated);
-
-    await supabase.from('menu_items').update({
-      restaurant_id: item.restaurantId,
-      name: item.name,
-      description: item.description,
-      price: item.price,
-      image_url: item.imageUrl,
-      category: item.category,
-      popular: item.popular ?? false,
-      modifier_groups: item.modifierGroups ?? null,
-    }).eq('id', item.id);
+    const { error } = await supabase.from('menu_items').update(menuItemToRow(item)).eq('id', item.id);
+    if (!error) setMenuItems((prev) => prev.map((m) => (m.id === item.id ? item : m)));
+    return report(error);
   };
 
   const deleteMenuItem = async (id: string) => {
-    const updated = menuItems.filter((m) => m.id !== id);
-    setMenuItems(updated);
-    await supabase.from('menu_items').delete().eq('id', id);
+    const { error } = await supabase.from('menu_items').delete().eq('id', id);
+    if (!error) setMenuItems((prev) => prev.filter((m) => m.id !== id));
+    return report(error);
   };
 
-  // ── Restaurant CRUD ─────────────────────────────────────────────────────────
+  // ── Restaurant CRUD (admin) ─────────────────────────────────────────────────
 
   const addRestaurant = async (restaurant: Omit<Restaurant, 'id'>) => {
-    const newRest: Restaurant = { ...restaurant, id: 'r_' + Date.now() };
-    const updated = [...restaurants, newRest];
-    setRestaurants(updated);
-
-    await supabase.from('restaurants').insert({
-      id: newRest.id,
-      name: newRest.name,
-      cuisine: newRest.cuisine,
-      rating: newRest.rating,
-      review_count: newRest.reviewCount,
-      delivery_time: newRest.deliveryTime,
-      delivery_fee: newRest.deliveryFee,
-      min_order: newRest.minOrder,
-      image_url: newRest.imageUrl,
-      categories: newRest.categories,
-      featured: newRest.featured ?? false,
-      price_range: newRest.priceRange,
-      description: newRest.description,
-    });
+    const newRest: Restaurant = { ...restaurant, id: 'r_' + Date.now(), rating: 0, reviewCount: 0 };
+    const { error } = await supabase.from('restaurants').insert({ id: newRest.id, ...restaurantToRow(newRest) });
+    if (!error) setRestaurants((prev) => [...prev, newRest]);
+    return report(error);
   };
 
   const updateRestaurant = async (restaurant: Restaurant) => {
-    const updated = restaurants.map((r) => (r.id === restaurant.id ? restaurant : r));
-    setRestaurants(updated);
-
-    await supabase.from('restaurants').update({
-      name: restaurant.name,
-      cuisine: restaurant.cuisine,
-      rating: restaurant.rating,
-      review_count: restaurant.reviewCount,
-      delivery_time: restaurant.deliveryTime,
-      delivery_fee: restaurant.deliveryFee,
-      min_order: restaurant.minOrder,
-      image_url: restaurant.imageUrl,
-      categories: restaurant.categories,
-      featured: restaurant.featured ?? false,
-      price_range: restaurant.priceRange,
-      description: restaurant.description,
-    }).eq('id', restaurant.id);
+    // rating / review_count are maintained by the database from real reviews
+    const { error } = await supabase.from('restaurants').update(restaurantToRow(restaurant)).eq('id', restaurant.id);
+    if (!error) setRestaurants((prev) => prev.map((r) => (r.id === restaurant.id ? restaurant : r)));
+    return report(error);
   };
 
   const deleteRestaurant = async (id: string) => {
-    const updatedRest = restaurants.filter((r) => r.id !== id);
-    const updatedMenu = menuItems.filter((m) => m.restaurantId !== id);
-    setRestaurants(updatedRest);
-    setMenuItems(updatedMenu);
-    await supabase.from('menu_items').delete().eq('restaurant_id', id);
-    await supabase.from('restaurants').delete().eq('id', id);
+    // menu_items are removed by the database (on delete cascade)
+    const { error } = await supabase.from('restaurants').delete().eq('id', id);
+    if (!error) {
+      setRestaurants((prev) => prev.filter((r) => r.id !== id));
+      setMenuItems((prev) => prev.filter((m) => m.restaurantId !== id));
+    }
+    return report(error);
   };
 
   // ── Orders ──────────────────────────────────────────────────────────────────
@@ -601,13 +428,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     promoCodeUsed?: string,
     paymentMethod?: string,
     itemsRaw?: OrderItemRecord[]
-  ) => {
+  ): Promise<Result> => {
+    const userId = await getCurrentUserId();
+    if (!userId) return { error: 'You need to be signed in to place an order.' };
+
     const now = new Date();
     const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const dateString =
-      now.toLocaleDateString() === new Date().toLocaleDateString()
-        ? `Today, ${timeString}`
-        : `${now.toLocaleDateString()}, ${timeString}`;
 
     const newOrder: Order = {
       id: 'o_' + Date.now(),
@@ -617,7 +443,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       reviewed: false,
       total,
       status: 'pending',
-      date: dateString,
+      date: `${now.toLocaleDateString()}, ${timeString}`,
       addressLabel,
       addressDetails,
       discountApplied,
@@ -625,96 +451,92 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       paymentMethod,
     };
 
-    const updated = [newOrder, ...orders];
-    setOrders(updated);
-    saveToStorage('app_orders', updated);
+    const { error } = await supabase.from('orders').insert({
+      id: newOrder.id,
+      user_id: userId,
+      restaurant_id: newOrder.restaurantId,
+      items: newOrder.items,
+      items_raw: newOrder.itemsRaw ?? null,
+      reviewed: false,
+      total: newOrder.total,
+      status: newOrder.status,
+      date: newOrder.date,
+      address_label: newOrder.addressLabel ?? null,
+      address_details: newOrder.addressDetails ?? null,
+      discount_applied: newOrder.discountApplied ?? null,
+      promo_code_used: newOrder.promoCodeUsed ?? null,
+      payment_method: newOrder.paymentMethod ?? null,
+    });
 
-    const userId = await getCurrentUserId();
-    if (userId) {
-      await supabase.from('orders').insert({
-        id: newOrder.id,
-        user_id: userId,
-        restaurant_id: newOrder.restaurantId,
-        items: newOrder.items,
-        items_raw: newOrder.itemsRaw ?? null,
-        reviewed: false,
-        total: newOrder.total,
-        status: newOrder.status,
-        date: newOrder.date,
-        address_label: newOrder.addressLabel ?? null,
-        address_details: newOrder.addressDetails ?? null,
-        discount_applied: newOrder.discountApplied ?? null,
-        promo_code_used: newOrder.promoCodeUsed ?? null,
-        payment_method: newOrder.paymentMethod ?? null,
-      });
-    }
+    if (error) return { error: error.message };
+    setOrders((prev) => [newOrder, ...prev]);
+    return { error: null };
   };
 
   const updateOrderStatus = async (id: string, status: Order['status']) => {
-    const updated = orders.map((o) => (o.id === id ? { ...o, status } : o));
-    setOrders(updated);
-    saveToStorage('app_orders', updated);
-    await supabase.from('orders').update({ status }).eq('id', id);
+    const { error } = await supabase.from('orders').update({ status }).eq('id', id);
+    if (!error) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+    return report(error);
   };
 
   // ── Reviews ─────────────────────────────────────────────────────────────────
 
-  const submitReview = useCallback(async (restaurantId: string, stars: number, comment: string) => {
-    // Update local restaurant rating
-    setRestaurants((prev) => {
-      const next = prev.map((rest) => {
-        if (rest.id === restaurantId) {
-          const newCount = rest.reviewCount + 1;
-          const newRating = Number(
-            ((rest.rating * rest.reviewCount + stars) / newCount).toFixed(1)
-          );
-          return { ...rest, reviewCount: newCount, rating: newRating };
-        }
-        return rest;
-      });
+  const submitReview = useCallback(async (restaurantId: string, stars: number, comment: string): Promise<Result> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
+    if (!user) return report({ message: 'You need to be signed in to post a review.' });
 
-      // Persist updated rating to Supabase
-      const target = next.find((r) => r.id === restaurantId);
-      if (target) {
-        supabase
-          .from('restaurants')
-          .update({ rating: target.rating, review_count: target.reviewCount })
-          .eq('id', restaurantId);
-      }
-
-      return next;
-    });
+    // Post under the signed-in user's own name
+    const { data: profileRow } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', user.id)
+      .maybeSingle();
+    const userName =
+      profileRow?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Anonymous';
 
     const newReview: Review = {
       id: 'rev_' + Date.now(),
       restaurantId,
-      userName: profileDetails.fullName || 'Anonymous',
+      userName,
       rating: stars,
       comment,
-      date: 'Just now',
+      date: new Date().toLocaleDateString(),
     };
 
-    setReviews((prev) => [newReview, ...prev]);
-
-    await supabase.from('reviews').insert({
+    const { error } = await supabase.from('reviews').insert({
       id: newReview.id,
       restaurant_id: newReview.restaurantId,
+      user_id: user.id,
       user_name: newReview.userName,
       rating: newReview.rating,
       comment: newReview.comment,
       date: newReview.date,
     });
-  }, [profileDetails.fullName]);
+    if (error) return report(error);
+
+    setReviews((prev) => [newReview, ...prev]);
+
+    // The database recalculates the rating; read the new values back.
+    const { data: rest } = await supabase
+      .from('restaurants')
+      .select('rating, review_count')
+      .eq('id', restaurantId)
+      .maybeSingle();
+    if (rest) {
+      setRestaurants((prev) =>
+        prev.map((r) => (r.id === restaurantId ? { ...r, rating: rest.rating, reviewCount: rest.review_count } : r))
+      );
+    }
+    return { error: null };
+  }, []);
 
   const markOrderReviewed = useCallback(async (orderId: string) => {
-    setOrders((prev) => {
-      const next = prev.map((order) =>
-        order.id === orderId ? { ...order, reviewed: true } : order
-      );
-      saveToStorage('app_orders', next);
-      return next;
-    });
-    await supabase.from('orders').update({ reviewed: true }).eq('id', orderId);
+    const { error } = await supabase.from('orders').update({ reviewed: true }).eq('id', orderId);
+    if (!error) {
+      setOrders((prev) => prev.map((order) => (order.id === orderId ? { ...order, reviewed: true } : order)));
+    }
+    return report(error);
   }, []);
 
   // ── Favorites ───────────────────────────────────────────────────────────────
@@ -724,66 +546,76 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const updated = isFav
       ? favorites.filter((id) => id !== restaurantId)
       : [...favorites, restaurantId];
-
     setFavorites(updated);
-    saveToStorage('app_favorites', updated);
 
     const userId = await getCurrentUserId();
-    if (userId) {
-      if (isFav) {
-        await supabase
-          .from('user_favorites')
-          .delete()
-          .eq('user_id', userId)
-          .eq('restaurant_id', restaurantId);
-      } else {
-        await supabase
-          .from('user_favorites')
-          .insert({ user_id: userId, restaurant_id: restaurantId });
-      }
+    if (!userId) {
+      saveToStorage('app_favorites', updated);
+      return;
+    }
+    const { error } = isFav
+      ? await supabase.from('user_favorites').delete().eq('user_id', userId).eq('restaurant_id', restaurantId)
+      : await supabase.from('user_favorites').insert({ user_id: userId, restaurant_id: restaurantId });
+    if (error) {
+      setFavorites(favorites); // roll back
+      report(error);
     }
   };
 
   // ── Addresses ───────────────────────────────────────────────────────────────
+  // Signed-in users: stored in Supabase. Guests: stored on this device.
 
   const addAddress = async (address: Omit<Address, 'id'>) => {
     const newAddress: Address = { ...address, id: 'a_' + Date.now() };
-    const updated = [...addresses, newAddress];
-    setAddresses(updated);
-    saveToStorage('app_addresses', updated);
-
     const userId = await getCurrentUserId();
-    if (userId) {
-      await supabase.from('user_addresses').insert({
-        id: newAddress.id,
-        user_id: userId,
-        label: newAddress.label,
-        details: newAddress.details,
-        notes: newAddress.notes ?? null,
-      });
+    if (!userId) {
+      const updated = [...addresses, newAddress];
+      setAddresses(updated);
+      saveToStorage('app_addresses', updated);
+      return;
     }
+    const { error } = await supabase.from('user_addresses').insert({
+      id: newAddress.id,
+      user_id: userId,
+      label: newAddress.label,
+      details: newAddress.details,
+      notes: newAddress.notes ?? null,
+    });
+    if (!error) setAddresses((prev) => [...prev, newAddress]);
+    report(error);
   };
 
   const updateAddress = async (address: Address) => {
-    const updated = addresses.map((a) => (a.id === address.id ? address : a));
-    setAddresses(updated);
-    saveToStorage('app_addresses', updated);
-
-    await supabase.from('user_addresses').update({
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      const updated = addresses.map((a) => (a.id === address.id ? address : a));
+      setAddresses(updated);
+      saveToStorage('app_addresses', updated);
+      return;
+    }
+    const { error } = await supabase.from('user_addresses').update({
       label: address.label,
       details: address.details,
       notes: address.notes ?? null,
     }).eq('id', address.id);
+    if (!error) setAddresses((prev) => prev.map((a) => (a.id === address.id ? address : a)));
+    report(error);
   };
 
   const deleteAddress = async (id: string) => {
-    const updated = addresses.filter((a) => a.id !== id);
-    setAddresses(updated);
-    saveToStorage('app_addresses', updated);
-    await supabase.from('user_addresses').delete().eq('id', id);
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      const updated = addresses.filter((a) => a.id !== id);
+      setAddresses(updated);
+      saveToStorage('app_addresses', updated);
+      return;
+    }
+    const { error } = await supabase.from('user_addresses').delete().eq('id', id);
+    if (!error) setAddresses((prev) => prev.filter((a) => a.id !== id));
+    report(error);
   };
 
-  // ── Payment methods (local only) ────────────────────────────────────────────
+  // ── Payment methods (device-local only; only the last 4 digits are kept) ───
 
   const addPaymentMethod = (card: { cardholderName: string; cardNumber: string; expiryDate: string }) => {
     const cleanNum = card.cardNumber.replace(/\s/g, '');
@@ -819,7 +651,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     saveToStorage('app_profile_details', profile);
   };
 
-  // ── Role simulation ─────────────────────────────────────────────────────────
+  // ── Role simulation (development only, guests) ──────────────────────────────
 
   const setSimulatedRole = (role: UserRole) => {
     setSimulatedRoleState(role);
@@ -831,25 +663,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     saveToStorage('app_simulated_rest_id', id);
   };
 
-  // ── Reset ────────────────────────────────────────────────────────────────────
+  // ── Reset (clears this device's local data and reloads from Supabase) ───────
 
   const resetData = async () => {
-    setRestaurants(RESTAURANTS);
-    setMenuItems(MENU_ITEMS);
-    setOrders(DEFAULT_ORDERS);
-    setFavorites([]);
-    setAddresses(DEFAULT_ADDRESSES);
-    setPaymentMethods(DEFAULT_PAYMENTS);
-    setProfileDetails(DEFAULT_PROFILE);
-    setSimulatedRoleState('client');
-    setSimulatedRestaurantIdState('1');
-    setReviews(DEFAULT_REVIEWS);
-
-    // Re-seed Supabase
-    await seedRestaurantsToSupabase();
-    await seedMenuItemsToSupabase();
-    await seedReviewsToSupabase();
-
     await AsyncStorage.multiRemove([
       'app_orders',
       'app_favorites',
@@ -859,7 +675,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       'app_simulated_role',
       'app_simulated_rest_id',
       'app_reviews',
-    ]);
+    ]).catch(() => {});
+    setIsLoading(true);
+    await loadData();
   };
 
   return (

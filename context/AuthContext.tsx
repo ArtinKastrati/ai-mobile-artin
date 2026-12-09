@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Session, User } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+
+const GUEST_MODE_KEY = 'auth_guest_mode';
 
 export type UserRole = 'client' | 'admin' | 'restaurant_admin' | 'employee';
 
@@ -36,7 +39,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isGuestMode, setIsGuestModeState] = useState(false);
 
-  const setGuestMode = (value: boolean) => setIsGuestModeState(value);
+  const setGuestMode = (value: boolean) => {
+    setIsGuestModeState(value);
+    // Remember guest mode so a page refresh doesn't send guests back to sign-in
+    (value ? AsyncStorage.setItem(GUEST_MODE_KEY, '1') : AsyncStorage.removeItem(GUEST_MODE_KEY)).catch(() => {});
+  };
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -60,7 +67,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    Promise.all([
+      supabase.auth.getSession(),
+      AsyncStorage.getItem(GUEST_MODE_KEY).catch(() => null),
+    ]).then(async ([{ data: { session } }, storedGuest]) => {
+      setIsGuestModeState(storedGuest === '1');
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
@@ -107,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
-    setIsGuestModeState(false);
+    setGuestMode(false);
   };
 
   return (

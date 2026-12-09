@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -59,11 +60,11 @@ export default function ProfileScreen() {
   const requireAuth = (action: () => void) => {
     if (!session) {
       Alert.alert(
-        'Sign In Required',
-        'Please sign in to access this feature.',
+        t('common.signInRequired'),
+        t('common.signInRequiredDesc'),
         [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Sign In', onPress: () => router.push('/auth') },
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('profile.signIn'), onPress: () => router.push('/auth') },
         ]
       );
       return;

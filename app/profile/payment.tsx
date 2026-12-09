@@ -7,10 +7,10 @@ import {
   FlatList,
   Modal,
   TextInput,
-  Alert,
   Platform,
   ScrollView,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';

@@ -85,7 +85,7 @@ export function CartSheet({ visible, onClose }: Props) {
                     </Text>
                   ) : null}
                   <Text style={[styles.itemPrice, { color: colors.primary, marginTop: 4 }]}>
-                    ${(singleItemPrice * item.quantity).toFixed(2)}
+                    €{(singleItemPrice * item.quantity).toFixed(2)}
                   </Text>
                 </View>
                 <View style={styles.qtyControl}>
@@ -118,17 +118,17 @@ export function CartSheet({ visible, onClose }: Props) {
           <View style={styles.totals}>
             <View style={styles.totalRow}>
               <Text style={[styles.totalLabel, { color: colors.muted }]}>{t('checkout.subtotal')}</Text>
-              <Text style={[styles.totalValue, { color: colors.foreground }]}>${total.toFixed(2)}</Text>
+              <Text style={[styles.totalValue, { color: colors.foreground }]}>€{total.toFixed(2)}</Text>
             </View>
             <View style={styles.totalRow}>
               <Text style={[styles.totalLabel, { color: colors.muted }]}>{t('checkout.deliveryFee')}</Text>
               <Text style={[styles.totalValue, { color: deliveryFee === 0 ? colors.success : colors.foreground }]}>
-                {deliveryFee === 0 ? t('checkout.free') : `$${deliveryFee.toFixed(2)}`}
+                {deliveryFee === 0 ? t('checkout.free') : `€${deliveryFee.toFixed(2)}`}
               </Text>
             </View>
             <View style={[styles.totalRow, styles.grandTotalRow]}>
               <Text style={[styles.grandLabel, { color: colors.foreground }]}>{t('checkout.total')}</Text>
-              <Text style={[styles.grandValue, { color: colors.primary }]}>${grandTotal.toFixed(2)}</Text>
+              <Text style={[styles.grandValue, { color: colors.primary }]}>€{grandTotal.toFixed(2)}</Text>
             </View>
           </View>
           <TouchableOpacity
@@ -136,7 +136,7 @@ export function CartSheet({ visible, onClose }: Props) {
             style={[styles.checkoutBtn, { backgroundColor: colors.primary }]}
             activeOpacity={0.88}
           >
-            <Text style={styles.checkoutText}>{t('cart.checkout', { total: '$' + grandTotal.toFixed(2) })}</Text>
+            <Text style={styles.checkoutText}>{t('cart.checkout', { total: '€' + grandTotal.toFixed(2) })}</Text>
           </TouchableOpacity>
         </View>
       </View>

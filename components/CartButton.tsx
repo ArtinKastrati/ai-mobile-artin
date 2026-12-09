@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, withSpring, withSequence, useSharedValue } from 'react-native-reanimated';
 import { useColors } from '@/hooks/useColors';
 import { useCart } from '@/context/CartContext';
+import { usePreferences } from '@/context/PreferencesContext';
 
 type Props = {
   onPress: () => void;
@@ -12,6 +13,7 @@ type Props = {
 export function CartButton({ onPress }: Props) {
   const colors = useColors();
   const { itemCount, total } = useCart();
+  const { t } = usePreferences();
   const scale = useSharedValue(1);
 
   useEffect(() => {
@@ -38,8 +40,8 @@ export function CartButton({ onPress }: Props) {
           <Text style={styles.badgeText}>{itemCount}</Text>
         </View>
         <Ionicons name="bag-outline" size={22} color="#fff" />
-        <Text style={styles.label}>View Cart</Text>
-        <Text style={styles.price}>${total.toFixed(2)}</Text>
+        <Text style={styles.label}>{t('cart.viewCart')}</Text>
+        <Text style={styles.price}>€{total.toFixed(2)}</Text>
       </TouchableOpacity>
     </Animated.View>
   );

@@ -8,11 +8,11 @@ import {
   ActivityIndicator,
   FlatList,
   Platform,
-  Alert,
   Modal,
   TextInput,
   Switch,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -189,7 +189,7 @@ export default function AdminScreen() {
     if (!session) {
       // Mock users for local/demo mode
       setUsers([
-        { id: 'u1', full_name: 'Artin Kastrati', email: 'artin@test.com', role: 'admin', created_at: '' },
+        { id: 'u1', full_name: 'Demo Admin', email: 'admin@example.com', role: 'admin', created_at: '' },
         { id: 'u2', full_name: 'John Owner', email: 'john@gmail.com', role: 'restaurant_admin', restaurant_id: '1', created_at: '' },
         { id: 'u3', full_name: 'Jane Chef', email: 'jane@yahoo.com', role: 'employee', restaurant_id: '1', created_at: '' },
         { id: 'u4', full_name: 'Guest Client', email: 'client@gmail.com', role: 'client', created_at: '' },
@@ -321,9 +321,10 @@ export default function AdminScreen() {
   const handleOrderStatusPress = (orderId: string, currentStatus: Order['status']) => {
     haptics.medium();
     const changeStatus = async (status: Order['status']) => {
-      updateOrderStatus(orderId, status);
-      // Update local allOrders immediately for instant UI feedback
-      setAllOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
+      const { error } = await updateOrderStatus(orderId, status);
+      if (!error) {
+        setAllOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
+      }
     };
     Alert.alert(
       t('orders.status'),
@@ -938,13 +939,13 @@ export default function AdminScreen() {
                     style={[styles.catSelectBtn, { backgroundColor: showCustomCatInput ? colors.primary : colors.card, borderColor: showCustomCatInput ? colors.primary : colors.border, flexDirection: 'row', gap: 4 }]}
                   >
                     <Ionicons name="add" size={14} color={showCustomCatInput ? '#fff' : colors.foreground} />
-                    <Text style={{ fontSize: 13, color: showCustomCatInput ? '#fff' : colors.foreground }}>Tjetër</Text>
+                    <Text style={{ fontSize: 13, color: showCustomCatInput ? '#fff' : colors.foreground }}>{t('admin.other')}</Text>
                   </TouchableOpacity>
                 </View>
                 {showCustomCatInput && (
                   <TextInput
                     style={[styles.formInput, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.primary, marginTop: 8 }]}
-                    placeholder="Shkruaj kategorinë  p.sh. Chicken"
+                    placeholder={t('admin.customCategoryPlaceholder')}
                     placeholderTextColor={colors.muted}
                     value={customCategory}
                     onChangeText={v => { setCustomCategory(v); setFoodCategory(v); }}
@@ -980,7 +981,7 @@ export default function AdminScreen() {
                   <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>CUSTOMIZATION OPTIONS</Text>
                   <TouchableOpacity onPress={addModifierGroup} style={styles.addGroupBtn}>
                     <Ionicons name="add-circle" size={18} color={colors.primary} />
-                    <Text style={[styles.addGroupBtnText, { color: colors.primary }]}>Add Group</Text>
+                    <Text style={[styles.addGroupBtnText, { color: colors.primary }]}>{t('admin.addGroup')}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -991,7 +992,7 @@ export default function AdminScreen() {
                   >
                     <Ionicons name="options-outline" size={22} color={colors.muted} />
                     <Text style={[styles.emptyGroupText, { color: colors.muted }]}>
-                      Shto madhësi, salca, toping…
+                      {t('admin.modifiersHint')}
                     </Text>
                   </TouchableOpacity>
                 ) : (
@@ -1004,7 +1005,7 @@ export default function AdminScreen() {
                       <View style={styles.modGroupTitleRow}>
                         <TextInput
                           style={[styles.modGroupTitleInput, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
-                          placeholder="Titulli  p.sh. Zgjedh salcën"
+                          placeholder={t('admin.groupTitlePlaceholder')}
                           placeholderTextColor={colors.muted}
                           value={group.title}
                           onChangeText={v => updateModifierGroup(groupIdx, { title: v })}
@@ -1083,7 +1084,7 @@ export default function AdminScreen() {
                       {/* Add choice */}
                       <TouchableOpacity onPress={() => addChoice(groupIdx)} style={styles.addChoiceBtn}>
                         <Ionicons name="add" size={15} color={colors.primary} />
-                        <Text style={[styles.addChoiceBtnText, { color: colors.primary }]}>Add option</Text>
+                        <Text style={[styles.addChoiceBtnText, { color: colors.primary }]}>{t('admin.addOption')}</Text>
                       </TouchableOpacity>
                     </View>
                   ))

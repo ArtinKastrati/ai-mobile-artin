@@ -8,9 +8,9 @@ import {
   ScrollView,
   TextInput,
   Platform,
-  Alert,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -166,7 +166,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
             <View style={styles.modalHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.modalTitle, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
-                <Text style={[styles.modalPrice, { color: colors.primary }]}>Base Price: ${item.price.toFixed(2)}</Text>
+                <Text style={[styles.modalPrice, { color: colors.primary }]}>{t('customize.basePrice')}: €{item.price.toFixed(2)}</Text>
               </View>
               <TouchableOpacity 
                 onPress={() => {
@@ -230,7 +230,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
                             </View>
                             {choice.price > 0 && (
                               <Text style={[styles.choicePrice, { color: colors.primary }]}>
-                                +${choice.price.toFixed(2)}
+                                +€{choice.price.toFixed(2)}
                               </Text>
                             )}
                           </TouchableOpacity>
@@ -300,7 +300,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
                   style={[styles.addBtn, { backgroundColor: colors.primary }]}
                 >
                   <Text style={styles.addBtnText}>
-                    Add to Basket · ${totalPrice.toFixed(2)}
+                    {t('customize.addToBasket')} · €{totalPrice.toFixed(2)}
                   </Text>
                 </TouchableOpacity>
               </View>

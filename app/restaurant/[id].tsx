@@ -110,7 +110,7 @@ export default function RestaurantScreen() {
                 <View style={[styles.badge, { backgroundColor: colors.primaryLight }]}>
                   <Ionicons name="star" size={14} color={colors.accent} />
                   <Text style={[styles.badgeText, { color: colors.foreground }]}>
-                    {restaurant.rating} ({restaurant.reviewCount})
+                    {restaurant.reviewCount > 0 ? `${restaurant.rating} (${restaurant.reviewCount})` : t('restaurant.newRating')}
                   </Text>
                 </View>
                 <View style={[styles.badge, { backgroundColor: colors.primaryLight }]}>
