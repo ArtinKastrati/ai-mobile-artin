@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useData, Address } from '@/context/DataContext';

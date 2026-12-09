@@ -8,8 +8,9 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { sizedImage } from '@/lib/image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useCart } from '@/context/CartContext';
@@ -66,7 +67,7 @@ export function CartSheet({ visible, onClose }: Props) {
             return (
               <View key={item.id} style={[styles.item, { backgroundColor: colors.card }]}>
                 <Image
-                  source={{ uri: item.menuItem.imageUrl }}
+                  source={{ uri: sizedImage(item.menuItem.imageUrl, 60) }}
                   style={styles.itemImage}
                   contentFit="cover"
                 />

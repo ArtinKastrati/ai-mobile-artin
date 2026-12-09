@@ -11,8 +11,9 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { Alert } from '@/lib/alert';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { sizedImage } from '@/lib/image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useCart, SelectedModifier } from '@/context/CartContext';
@@ -183,7 +184,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
               {/* Food item Image & Info */}
               <View style={styles.imageContainer}>
-                <Image source={{ uri: item.imageUrl }} style={styles.itemImage} contentFit="cover" />
+                <Image source={{ uri: sizedImage(item.imageUrl, 480) }} style={styles.itemImage} contentFit="cover" />
                 <View style={styles.overlayTextContainer}>
                   <Text style={styles.descriptionText}>{item.description}</Text>
                 </View>

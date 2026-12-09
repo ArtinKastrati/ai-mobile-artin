@@ -9,9 +9,10 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
+import { sizedImage } from '@/lib/image';
 import { useColors } from '@/hooks/useColors';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { usePreferences } from '@/context/PreferencesContext';
@@ -138,7 +139,7 @@ export default function SearchScreen() {
                     activeOpacity={0.88}
                     style={[styles.dishCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                   >
-                    <Image source={{ uri: dish.imageUrl }} style={styles.dishImg} contentFit="cover" />
+                    <Image source={{ uri: sizedImage(dish.imageUrl, 76) }} style={styles.dishImg} contentFit="cover" />
                     <View style={styles.dishInfo}>
                       <Text style={[styles.dishName, { color: colors.foreground }]} numberOfLines={1}>{dish.name}</Text>
                       <Text style={[styles.dishRest, { color: colors.muted }]} numberOfLines={1}>{rest?.name ?? ''}</Text>

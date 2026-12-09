@@ -3,7 +3,6 @@ import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClientProvider } from '@tanstack/react-query';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
@@ -11,13 +10,12 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CartProvider } from '@/context/CartContext';
 import { AlertHost } from '@/components/AlertHost';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { queryClient } from '@/lib/queryClient';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
 import { DataProvider, useData } from '@/context/DataContext';
 import { useColorScheme, View, Text, Platform, StyleSheet } from 'react-native';
 import { NotificationProvider, useNotification } from '@/context/NotificationContext';
 import { haptics } from '@/lib/haptics';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -153,7 +151,6 @@ export default function RootLayout() {
       <View style={webInner}>
         <SafeAreaProvider>
           <ErrorBoundary>
-            <QueryClientProvider client={queryClient}>
               <PreferencesProvider>
                 <DataProvider>
                   <NotificationProvider>
@@ -165,7 +162,6 @@ export default function RootLayout() {
                   </NotificationProvider>
                 </DataProvider>
               </PreferencesProvider>
-            </QueryClientProvider>
           </ErrorBoundary>
         </SafeAreaProvider>
       </View>

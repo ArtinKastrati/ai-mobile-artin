@@ -14,9 +14,11 @@ import {
 } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
+import { sizedImage } from '@/lib/image';
+import { priceRangeLabel } from '@/lib/format';
 import { useColors } from '@/hooks/useColors';
 import { useAuth, Profile, UserRole } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -592,7 +594,7 @@ export default function AdminScreen() {
             return (
               <View style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={styles.cardRow}>
-                  <Image source={{ uri: item.imageUrl }} style={styles.itemImg} contentFit="cover" />
+                  <Image source={{ uri: sizedImage(item.imageUrl, 48) }} style={styles.itemImg} contentFit="cover" />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
                     <Text style={[styles.cardSub, { color: colors.primary }]} numberOfLines={1}>€{item.price.toFixed(2)}</Text>
@@ -639,10 +641,10 @@ export default function AdminScreen() {
           renderItem={({ item }) => (
             <View style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.cardRow}>
-                <Image source={{ uri: item.imageUrl }} style={styles.itemImg} contentFit="cover" />
+                <Image source={{ uri: sizedImage(item.imageUrl, 48) }} style={styles.itemImg} contentFit="cover" />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
-                  <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>{item.cuisine} · {item.priceRange}</Text>
+                  <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>{item.cuisine} · {priceRangeLabel(item.priceRange)}</Text>
                   <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>Fee: ${item.deliveryFee} · Min: ${item.minOrder}</Text>
                 </View>
                 <View style={styles.actionButtons}>
@@ -1270,7 +1272,7 @@ export default function AdminScreen() {
                         }
                       ]}
                     >
-                      <Text style={{ fontSize: 13, color: restPriceRange === pr ? '#fff' : colors.foreground }}>{pr}</Text>
+                      <Text style={{ fontSize: 13, color: restPriceRange === pr ? '#fff' : colors.foreground }}>{priceRangeLabel(pr)}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>

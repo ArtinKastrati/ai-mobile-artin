@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { sizedImage } from '@/lib/image';
+import { priceRangeLabel } from '@/lib/format';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '@/hooks/useColors';
 import { Restaurant } from '@/data/mockData';
 import { usePreferences } from '@/context/PreferencesContext';
@@ -23,7 +25,7 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
       style={[styles.card, featured && styles.featuredCard, { backgroundColor: colors.card }]}
     >
       <Image
-        source={{ uri: restaurant.imageUrl }}
+        source={{ uri: sizedImage(restaurant.imageUrl, 440) }}
         style={[styles.image, featured && styles.featuredImage]}
         contentFit="cover"
         transition={300}
@@ -38,7 +40,7 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
           {restaurant.name}
         </Text>
         <Text style={[styles.cuisine, { color: colors.muted }]} numberOfLines={1}>
-          {restaurant.cuisine} · {restaurant.priceRange}
+          {restaurant.cuisine} · {priceRangeLabel(restaurant.priceRange)}
         </Text>
         <View style={styles.meta}>
           <View style={styles.metaItem}>

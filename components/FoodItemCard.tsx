@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { sizedImage } from '@/lib/image';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '@/hooks/useColors';
 import { MenuItem, Restaurant } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
@@ -90,7 +91,7 @@ export function FoodItemCard({ item, restaurant }: Props) {
           </View>
           <View style={styles.imageSection}>
             <Image
-              source={{ uri: item.imageUrl }}
+              source={{ uri: sizedImage(item.imageUrl, 100) }}
               style={styles.image}
               contentFit="cover"
               transition={300}

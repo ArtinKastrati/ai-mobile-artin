@@ -8,8 +8,9 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { sizedImage } from '@/lib/image';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { FoodItemCard } from '@/components/FoodItemCard';
@@ -65,7 +66,7 @@ export default function RestaurantScreen() {
             {/* Hero */}
             <View style={styles.hero}>
               <Image
-                source={{ uri: restaurant.imageUrl }}
+                source={{ uri: sizedImage(restaurant.imageUrl, 480) }}
                 style={styles.heroImage}
                 contentFit="cover"
               />

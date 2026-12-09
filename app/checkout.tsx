@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useCart } from '@/context/CartContext';
 import { Image } from 'expo-image';
+import { sizedImage } from '@/lib/image';
 import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
@@ -186,7 +187,7 @@ export default function CheckoutScreen() {
             const singleItemPrice = item.menuItem.price + modifiersCost;
             return (
               <View key={item.id} style={styles.orderItem}>
-                <Image source={{ uri: item.menuItem.imageUrl }} style={styles.itemImg} contentFit="cover" />
+                <Image source={{ uri: sizedImage(item.menuItem.imageUrl, 44) }} style={styles.itemImg} contentFit="cover" />
                 <View style={styles.itemInfo}>
                   <Text style={[styles.itemName, { color: colors.foreground }]} numberOfLines={1}>
                     {item.menuItem.name}
