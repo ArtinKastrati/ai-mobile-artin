@@ -26,6 +26,7 @@ import { adminStyles as styles } from '@/components/admin/styles';
 import { FoodFormModal } from '@/components/admin/FoodFormModal';
 import { RestaurantFormModal } from '@/components/admin/RestaurantFormModal';
 import { UserRoleModal } from '@/components/admin/UserRoleModal';
+import { goBack } from '@/lib/navigation';
 
 type Tab = 'orders' | 'foods' | 'restaurants' | 'users';
 
@@ -540,7 +541,7 @@ export default function AdminScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/profile');
           }}
           style={styles.backBtn}
         >

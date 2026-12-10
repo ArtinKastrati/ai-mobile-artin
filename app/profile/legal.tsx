@@ -2,10 +2,10 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
+import { goBack } from '@/lib/navigation';
 
 export default function LegalScreen() {
   const colors = useColors();
@@ -21,7 +21,7 @@ export default function LegalScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => { haptics.light(); router.back(); }} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => { haptics.light(); goBack('/profile'); }} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.foreground }]}>{t('legal.title')}</Text>

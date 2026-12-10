@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { sizedImage } from '@/lib/image';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { FoodItemCard } from '@/components/FoodItemCard';
 import { CartButton } from '@/components/CartButton';
@@ -22,6 +22,7 @@ import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
 import { useAuth } from '@/context/AuthContext';
 import { Alert } from '@/lib/alert';
+import { goBack } from '@/lib/navigation';
 
 export default function RestaurantScreen() {
   const colors = useColors();
@@ -91,7 +92,7 @@ export default function RestaurantScreen() {
               <TouchableOpacity
                 onPress={() => {
                   haptics.light();
-                  router.back();
+                  goBack('/');
                 }}
                 style={[styles.backBtn, { top: topPadding + 12 }]}
               >

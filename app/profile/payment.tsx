@@ -2,10 +2,10 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
+import { goBack } from '@/lib/navigation';
 
 /**
  * Card payments need a payment provider (and server-side prices) first.
@@ -23,7 +23,7 @@ export default function PaymentMethodsScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/profile');
           }}
           style={styles.backBtn}
           accessibilityLabel={t('common.back')}

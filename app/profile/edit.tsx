@@ -12,13 +12,13 @@ import {
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useData } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
+import { goBack } from '@/lib/navigation';
 
 export default function EditProfileScreen() {
   const colors = useColors();
@@ -77,7 +77,7 @@ export default function EditProfileScreen() {
       }
 
       Alert.alert(t('common.success'), t('editProfile.saveSuccess'), [
-        { text: t('common.ok'), onPress: () => router.back() },
+        { text: t('common.ok'), onPress: () => goBack('/profile') },
       ]);
     } finally {
       setSaving(false);
@@ -90,7 +90,7 @@ export default function EditProfileScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/profile');
           }}
           style={styles.backBtn}
         >

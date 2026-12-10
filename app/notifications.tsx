@@ -9,11 +9,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useNotification, SavedNotification } from '@/context/NotificationContext';
 import { haptics } from '@/lib/haptics';
+import { goBack } from '@/lib/navigation';
 
 export default function NotificationsScreen() {
   const colors = useColors();
@@ -45,7 +45,7 @@ export default function NotificationsScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/');
           }}
           style={styles.closeBtn}
         >

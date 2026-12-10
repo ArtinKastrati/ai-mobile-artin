@@ -21,6 +21,7 @@ import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
+import { goBack } from '@/lib/navigation';
 
 export default function CheckoutScreen() {
   const colors = useColors();
@@ -176,7 +177,7 @@ export default function CheckoutScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/');
           }}
           style={styles.closeBtn}
         >

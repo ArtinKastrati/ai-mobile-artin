@@ -14,12 +14,12 @@ import {
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useData, Address } from '@/context/DataContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { MapPicker } from '@/components/MapPicker';
+import { goBack } from '@/lib/navigation';
 
 export default function AddressesScreen() {
   const colors = useColors();
@@ -106,7 +106,7 @@ export default function AddressesScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/profile');
           }}
           style={styles.backBtn}
         >

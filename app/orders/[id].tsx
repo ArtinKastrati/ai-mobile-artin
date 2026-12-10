@@ -19,6 +19,7 @@ import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
 import { ReviewModal } from '@/components/ReviewModal';
 import { useAuth } from '@/context/AuthContext';
+import { goBack } from '@/lib/navigation';
 
 export default function OrderTrackingScreen() {
   const colors = useColors();
@@ -127,7 +128,7 @@ export default function OrderTrackingScreen() {
         <TouchableOpacity
           onPress={() => {
             haptics.light();
-            router.back();
+            goBack('/orders');
           }}
           style={styles.backBtn}
         >
