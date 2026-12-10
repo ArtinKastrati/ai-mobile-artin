@@ -5,14 +5,22 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import * as SplashScreen from 'expo-splash-screen';
-import { useFonts, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
+import { useFonts } from 'expo-font';
+// Only the weights the app uses (the package index would bundle all 14).
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
+import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CartProvider } from '@/context/CartContext';
 import { AlertHost } from '@/components/AlertHost';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
 import { DataProvider, useData } from '@/context/DataContext';
-import { useColorScheme, View, Text, Platform, StyleSheet } from 'react-native';
+import { View, Text, Platform, StyleSheet } from 'react-native';
+import { useColors } from '@/hooks/useColors';
+import { Colors } from '@/constants/colors';
 import { NotificationProvider, useNotification } from '@/context/NotificationContext';
 import { haptics } from '@/lib/haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,15 +28,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 SplashScreen.preventAutoHideAsync();
 
 function AppContent() {
-  const systemScheme = useColorScheme();
-  let statusStyle: 'dark' | 'light' = 'dark';
-  try {
-    const { theme } = usePreferences();
-    const activeTheme = theme === 'system' ? (systemScheme || 'light') : theme;
-    statusStyle = activeTheme === 'dark' ? 'light' : 'dark';
-  } catch (e) {
-    statusStyle = systemScheme === 'dark' ? 'light' : 'dark';
-  }
+  const colors = useColors();
+  const statusStyle: 'dark' | 'light' = colors.background === Colors.dark.background ? 'light' : 'dark';
+
+  // On wide web screens the app sits in a centred column; colour the page around it.
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.body.style.backgroundColor = colors.webFrame;
+    }
+  }, [colors.webFrame]);
 
   const { session, loading: authLoading, isGuestMode } = useAuth();
   const { t } = usePreferences();
@@ -113,16 +121,19 @@ const layoutStyles = StyleSheet.create({
   offlineText: {
     color: '#fff',
     fontSize: 13,
-    fontFamily: 'Nunito_600SemiBold',
+    fontFamily: 'App-SemiBold',
   },
 });
 
 export default function RootLayout() {
+  // Registered under app-level names (see constants/theme.ts `font`),
+  // so the typeface can be swapped here without touching the screens.
   const [fontsLoaded, fontError] = useFonts({
-    Nunito_400Regular,
-    Nunito_600SemiBold,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
+    'App-Regular': PlusJakartaSans_400Regular,
+    'App-Medium': PlusJakartaSans_500Medium,
+    'App-SemiBold': PlusJakartaSans_600SemiBold,
+    'App-Bold': PlusJakartaSans_700Bold,
+    'App-ExtraBold': PlusJakartaSans_800ExtraBold,
   });
 
   useEffect(() => {
@@ -134,10 +145,10 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   const webOuter: any = Platform.OS === 'web'
-    ? { flex: 1, backgroundColor: '#111', alignItems: 'center' as const }
+    ? { flex: 1, alignItems: 'center' as const }
     : { flex: 1 };
   const webInner: any = Platform.OS === 'web'
-    ? { flex: 1, width: '100%', maxWidth: 480, overflow: 'hidden', boxShadow: '0 0 60px rgba(0,0,0,0.4)' }
+    ? { flex: 1, width: '100%', maxWidth: 480, overflow: 'hidden', boxShadow: '0 0 40px rgba(0,0,0,0.12)' }
     : { flex: 1 };
 
   return (

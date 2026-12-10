@@ -45,10 +45,10 @@ export function UserRoleModal({ visible, user, restaurants, onClose, onSave }: P
     >
       <View style={styles.formGroup}>
         <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>{t('admin.userDetails')}</Text>
-        <Text style={{ fontSize: 15, fontFamily: 'Nunito_700Bold', color: colors.foreground }}>
+        <Text style={{ fontSize: 15, fontFamily: 'App-Bold', color: colors.foreground }}>
           {user?.full_name || t('admin.noName')}
         </Text>
-        <Text style={{ fontSize: 13, fontFamily: 'Nunito_400Regular', color: colors.muted }}>{user?.email}</Text>
+        <Text style={{ fontSize: 13, fontFamily: 'App-Regular', color: colors.muted }}>{user?.email}</Text>
       </View>
 
       <ChipSelect<UserRole>

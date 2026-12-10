@@ -1,54 +1,60 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Alert } from '@/lib/alert';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Image } from 'expo-image';
-import { sizedImage } from '@/lib/image';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Alert } from '@/lib/alert';
+import { sizedImage } from '@/lib/image';
 import { useColors } from '@/hooks/useColors';
 import { MenuItem, Restaurant } from '@/data/mockData';
 import { useCart } from '@/context/CartContext';
 import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/context/PreferencesContext';
 import { CustomizationSheet } from './CustomizationSheet';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 
 type Props = {
   item: MenuItem;
   restaurant: Restaurant;
+  /** Hide the divider under the last row of a section. */
+  last?: boolean;
 };
 
-export function FoodItemCard({ item, restaurant }: Props) {
+/**
+ * One dish on a restaurant menu. Tapping the row opens the dish sheet;
+ * the + button adds dishes without options straight to the basket.
+ */
+export function FoodItemCard({ item, restaurant, last }: Props) {
   const colors = useColors();
   const { t } = usePreferences();
   const { addItem, items, restaurant: cartRestaurant, clearAndAddItem } = useCart();
-  const [customizerVisible, setCustomizerVisible] = useState(false);
+  const [sheetVisible, setSheetVisible] = useState(false);
 
-  const hasModifiers = item.modifierGroups && item.modifierGroups.length > 0;
-  const totalQuantity = items
-    .filter((i) => i.menuItem.id === item.id)
-    .reduce((sum, i) => sum + i.quantity, 0);
+  const hasModifiers = !!item.modifierGroups && item.modifierGroups.length > 0;
+  const inBasket = items.filter((i) => i.menuItem.id === item.id).reduce((sum, i) => sum + i.quantity, 0);
 
-  const handleAdd = () => {
+  const openSheet = () => {
     haptics.light();
-    if (hasModifiers) {
-      setCustomizerVisible(true);
-      return;
-    }
+    setSheetVisible(true);
+  };
+
+  const quickAdd = () => {
+    if (hasModifiers) return openSheet();
+    haptics.light();
     if (cartRestaurant && cartRestaurant.id !== restaurant.id) {
       Alert.alert(
-        t('cart.conflictTitle') || 'Start a new basket?',
-        (t('cart.conflictBody') || 'Adding items from {newRest} will clear your current basket from {oldRest}.')
-          .replace('{newRest}', restaurant.name)
-          .replace('{oldRest}', cartRestaurant.name),
+        t('cart.conflictTitle'),
+        t('cart.conflictBody').replace('{newRest}', restaurant.name).replace('{oldRest}', cartRestaurant.name),
         [
-          { text: t('common.cancel') || 'Cancel', style: 'cancel' },
-          { 
-            text: t('cart.conflictConfirm') || 'Yes, start new basket', 
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('cart.conflictConfirm'),
             style: 'destructive',
             onPress: () => {
               haptics.heavy();
               clearAndAddItem(item, restaurant);
-            } 
-          }
+            },
+          },
         ]
       );
     } else {
@@ -56,121 +62,81 @@ export function FoodItemCard({ item, restaurant }: Props) {
     }
   };
 
-  const handleCardPress = () => {
-    if (hasModifiers) {
-      haptics.light();
-      setCustomizerVisible(true);
-    }
-  };
-
-  const CardComponent = hasModifiers ? TouchableOpacity : View;
-
   return (
     <>
-      <CardComponent 
-        style={[styles.card, { backgroundColor: colors.card }]}
-        onPress={hasModifiers ? handleCardPress : undefined}
-        activeOpacity={0.9}
+      <PressableScale
+        onPress={openSheet}
+        scaleTo={0.985}
+        accessibilityLabel={`${item.name}, €${item.price.toFixed(2)}`}
+        style={[styles.row, !last && { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
       >
-        <View style={styles.content}>
-          <View style={styles.textSection}>
-            {item.popular && (
-              <View style={[styles.popularBadge, { backgroundColor: colors.primaryLight }]}>
-                <Text style={[styles.popularText, { color: colors.primary }]}>{t('restaurant.popular')}</Text>
-              </View>
-            )}
-            <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={2}>
-              {item.name}
-            </Text>
-            <Text style={[styles.description, { color: colors.muted }]} numberOfLines={2}>
+        <View style={styles.text}>
+          {inBasket > 0 && (
+            <View style={[styles.countTag, { backgroundColor: colors.primary }]}>
+              <Text style={styles.countText}>{inBasket}×</Text>
+            </View>
+          )}
+          <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={2}>
+            {item.name}
+          </Text>
+          {item.description ? (
+            <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={2}>
               {item.description}
             </Text>
-            <Text style={[styles.price, { color: colors.foreground }]}>
-              €{item.price.toFixed(2)}
-            </Text>
-          </View>
-          <View style={styles.imageSection}>
-            <Image
-              source={{ uri: sizedImage(item.imageUrl, 100) }}
-              style={styles.image}
-              contentFit="cover"
-              transition={300}
-            />
-            <TouchableOpacity
-              onPress={handleAdd}
-              style={[styles.addButton, { backgroundColor: colors.primary }]}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="add" size={20} color="#fff" />
-            </TouchableOpacity>
-            {totalQuantity > 0 && (
-              <View style={[styles.quantityBadge, { backgroundColor: colors.primary }]}>
-                <Text style={styles.quantityText}>{totalQuantity}</Text>
+          ) : null}
+          <View style={styles.priceRow}>
+            <Text style={[type.bodyBold, { color: colors.foreground }]}>€{item.price.toFixed(2)}</Text>
+            {item.popular && (
+              <View style={[styles.popular, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="flame" size={11} color={colors.primary} />
+                <Text style={[styles.popularText, { color: colors.primary }]}>{t('restaurant.popular')}</Text>
               </View>
             )}
           </View>
         </View>
-      </CardComponent>
 
-      {hasModifiers && (
-        <CustomizationSheet
-          visible={customizerVisible}
-          onClose={() => setCustomizerVisible(false)}
-          item={item}
-          restaurant={restaurant}
-        />
-      )}
+        <View>
+          <View style={[styles.imageWrap, { backgroundColor: colors.surfaceAlt }]}>
+            <Image source={{ uri: sizedImage(item.imageUrl, 100) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+          </View>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation?.();
+              quickAdd();
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('customize.addToBasketShort')} ${item.name}`}
+            style={[styles.add, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Ionicons name="add" size={20} color={colors.primary} />
+          </Pressable>
+        </View>
+      </PressableScale>
+
+      <CustomizationSheet visible={sheetVisible} onClose={() => setSheetVisible(false)} item={item} restaurant={restaurant} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 16,
-    marginBottom: 12,
-    padding: 14,
-    ...Platform.select({
-      ios: {
-        boxShadow: '0px 1px 6px rgba(0, 0, 0, 0.06)',
-      },
-      android: { elevation: 2 },
-      web: { boxShadow: '0 1px 6px rgba(0,0,0,0.06)' } as any,
-    }),
-  },
-  content: { flexDirection: 'row', gap: 12 },
-  textSection: { flex: 1, justifyContent: 'center' },
-  popularBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginBottom: 6,
-  },
-  popularText: { fontSize: 11, fontWeight: '700' },
-  name: { fontSize: 15, fontWeight: '700', marginBottom: 4, lineHeight: 20 },
-  description: { fontSize: 12, lineHeight: 17, marginBottom: 8 },
-  price: { fontSize: 15, fontWeight: '800' },
-  imageSection: { position: 'relative' },
-  image: { width: 100, height: 100, borderRadius: 12 },
-  addButton: {
+  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md },
+  text: { flex: 1, gap: 4, justifyContent: 'center' },
+  countTag: { alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, marginBottom: 2 },
+  countText: { color: '#fff', fontSize: 11, fontFamily: font.extrabold },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
+  popular: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill },
+  popularText: { fontSize: 11, fontFamily: font.bold },
+  imageWrap: { width: 104, height: 104, borderRadius: radius.md, overflow: 'hidden' },
+  add: {
     position: 'absolute',
-    bottom: -6,
-    right: -6,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    right: 6,
+    bottom: 6,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quantityBadge: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quantityText: { color: '#fff', fontSize: 11, fontWeight: '800' },
 });

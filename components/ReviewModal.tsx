@@ -63,7 +63,7 @@ export function ReviewModal({ visible, onClose, orderId, restaurantId, restauran
                   haptics.light();
                   onClose();
                 }}
-                style={[styles.closeBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                style={[styles.closeBtn, { backgroundColor: colors.surfaceAlt, borderColor: 'transparent' }]}
               >
                 <Ionicons name="close" size={20} color={colors.foreground} />
               </TouchableOpacity>
@@ -93,8 +93,8 @@ export function ReviewModal({ visible, onClose, orderId, restaurantId, restauran
                 >
                   <Ionicons
                     name={star <= rating ? 'star' : 'star-outline'}
-                    size={36}
-                    color={star <= rating ? colors.accent : colors.muted}
+                    size={40}
+                    color={star <= rating ? colors.accent : colors.border}
                   />
                 </TouchableOpacity>
               ))}
@@ -107,8 +107,8 @@ export function ReviewModal({ visible, onClose, orderId, restaurantId, restauran
                   styles.textInput,
                   {
                     color: colors.foreground,
-                    backgroundColor: colors.card,
-                    borderColor: focused ? colors.primary : colors.border,
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor: focused ? colors.primary : 'transparent',
                   },
                 ]}
                 placeholder={t('reviews.placeholder')}
@@ -162,12 +162,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontFamily: 'Nunito_800ExtraBold',
+    fontFamily: 'App-ExtraBold',
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -178,12 +178,12 @@ const styles = StyleSheet.create({
   },
   restPrompt: {
     fontSize: 14,
-    fontFamily: 'Nunito_400Regular',
+    fontFamily: 'App-Regular',
     marginBottom: 4,
   },
   restName: {
     fontSize: 22,
-    fontFamily: 'Nunito_800ExtraBold',
+    fontFamily: 'App-ExtraBold',
     textAlign: 'center',
   },
   starsRow: {
@@ -200,23 +200,24 @@ const styles = StyleSheet.create({
   },
   textInput: {
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    outlineStyle: 'none',
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 14,
-    fontFamily: 'Nunito_400Regular',
+    fontFamily: 'App-Regular',
     textAlignVertical: 'top',
-    height: 80,
-  },
+    height: 96,
+  } as any,
   submitBtn: {
-    height: 48,
-    borderRadius: 14,
+    height: 54,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Nunito_800ExtraBold',
+    fontFamily: 'App-ExtraBold',
   },
 });

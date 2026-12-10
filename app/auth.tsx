@@ -1,15 +1,7 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -18,6 +10,10 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
+import { useData } from '@/context/DataContext';
+import { sizedImage } from '@/lib/image';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 
 export default function AuthScreen() {
   const colors = useColors();
@@ -32,7 +28,9 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | null>(null);
 
-  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const topPadding = Platform.OS === 'web' ? 12 : insets.top;
+  const { restaurants } = useData();
+  const heroImage = (restaurants.find((r) => r.featured) ?? restaurants[0])?.imageUrl;
 
   const friendlyError = (raw: string): string => {
     const r = raw.toLowerCase();
@@ -91,47 +89,90 @@ export default function AuthScreen() {
     }
   };
 
-  return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+  const field = (
+    key: 'name' | 'email' | 'password',
+    icon: React.ComponentProps<typeof Ionicons>['name'],
+    input: React.ReactNode,
+    trailing?: React.ReactNode
+  ) => (
+    <View
+      style={[
+        styles.field,
+        { backgroundColor: colors.surfaceAlt, borderColor: focusedField === key ? colors.primary : 'transparent' },
+      ]}
     >
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
-          <TouchableOpacity
-            onPress={() => {
-              haptics.light();
-              setGuestMode(true);
-              router.replace('/(tabs)');
-            }}
-            style={styles.guestBtn}
-          >
-            <Text style={[styles.guestText, { color: colors.muted }]}>{t('auth.continueAsGuest')}</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-          </TouchableOpacity>
+      <Ionicons name={icon} size={19} color={focusedField === key ? colors.primary : colors.mutedForeground} />
+      {input}
+      {trailing}
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView style={[styles.container, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+        {/* Hero */}
+        <View style={[styles.hero, { backgroundColor: colors.primary }]}>
+          {heroImage ? <Image source={{ uri: sizedImage(heroImage, 480) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
+          <LinearGradient colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
+          <View style={[styles.heroTop, { paddingTop: topPadding + 8 }]}>
+            <View style={styles.brand}>
+              <View style={[styles.logo, { backgroundColor: colors.primary }]}>
+                <Ionicons name="fast-food" size={20} color="#fff" />
+              </View>
+              <Text style={styles.brandText}>FoodRush</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                setGuestMode(true);
+                router.replace('/(tabs)');
+              }}
+              style={styles.guestBtn}
+              accessibilityRole="button"
+            >
+              <Text style={styles.guestText}>{t('auth.continueAsGuest')}</Text>
+              <Ionicons name="chevron-forward" size={15} color="#fff" />
+            </Pressable>
+          </View>
+          <View style={styles.heroText}>
+            <Text style={styles.heroTitle}>{t('auth.heroTitle')}</Text>
+            <Text style={styles.heroSub}>{t('auth.heroSub')}</Text>
+          </View>
         </View>
 
-        <View style={styles.body}>
-          {/* Logo */}
-          <View style={[styles.logoCircle, { backgroundColor: colors.primaryLight }]}>
-            <Ionicons name="fast-food" size={40} color={colors.primary} />
+        {/* Form sheet */}
+        <View style={[styles.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.xl }]}>
+          <View style={[styles.segment, { backgroundColor: colors.surfaceAlt }]}>
+            {(['signin', 'signup'] as const).map((m) => {
+              const active = mode === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => {
+                    haptics.selection();
+                    setMode(m);
+                  }}
+                  style={[styles.segmentBtn, active && [{ backgroundColor: colors.card }, styles.segmentActive]]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[type.bodyBold, { color: active ? colors.foreground : colors.mutedForeground }]}>
+                    {m === 'signin' ? t('auth.signIn') : t('auth.signUp')}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-          <Text style={[styles.appName, { color: colors.primary }]}>FoodRush</Text>
-          <Text style={[styles.tagline, { color: colors.muted }]}>
+
+          <Text style={[type.h1, { color: colors.foreground, marginTop: space.lg }]}>
             {mode === 'signin' ? t('auth.welcomeBack') : t('auth.createAccount')}
           </Text>
 
           <View style={styles.form}>
-            {mode === 'signup' && (
-              <View style={[
-                styles.inputGroup, 
-                { 
-                  borderColor: focusedField === 'name' ? colors.primary : colors.border, 
-                  backgroundColor: colors.card,
-                  borderWidth: focusedField === 'name' ? 1.5 : 1
-                }
-              ]}>
-                <Ionicons name="person-outline" size={18} color={focusedField === 'name' ? colors.primary : colors.muted} />
+            {mode === 'signup' &&
+              field(
+                'name',
+                'person-outline',
                 <TextInput
                   style={[styles.input, { color: colors.foreground }]}
                   placeholder={t('auth.fullName')}
@@ -139,21 +180,15 @@ export default function AuthScreen() {
                   value={fullName}
                   onChangeText={setFullName}
                   autoCapitalize="words"
+                  autoComplete="name"
                   onFocus={() => setFocusedField('name')}
                   onBlur={() => setFocusedField(null)}
                 />
-              </View>
-            )}
+              )}
 
-            <View style={[
-              styles.inputGroup, 
-              { 
-                borderColor: focusedField === 'email' ? colors.primary : colors.border, 
-                backgroundColor: colors.card,
-                borderWidth: focusedField === 'email' ? 1.5 : 1
-              }
-            ]}>
-              <Ionicons name="mail-outline" size={18} color={focusedField === 'email' ? colors.primary : colors.muted} />
+            {field(
+              'email',
+              'mail-outline',
               <TextInput
                 style={[styles.input, { color: colors.foreground }]}
                 placeholder={t('auth.email')}
@@ -163,20 +198,15 @@ export default function AuthScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="email"
                 onFocus={() => setFocusedField('email')}
                 onBlur={() => setFocusedField(null)}
               />
-            </View>
+            )}
 
-            <View style={[
-              styles.inputGroup, 
-              { 
-                borderColor: focusedField === 'password' ? colors.primary : colors.border, 
-                backgroundColor: colors.card,
-                borderWidth: focusedField === 'password' ? 1.5 : 1
-              }
-            ]}>
-              <Ionicons name="lock-closed-outline" size={18} color={focusedField === 'password' ? colors.primary : colors.muted} />
+            {field(
+              'password',
+              'lock-closed-outline',
               <TextInput
                 style={[styles.input, { color: colors.foreground }]}
                 placeholder={t('auth.password')}
@@ -184,41 +214,24 @@ export default function AuthScreen() {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                onSubmitEditing={handleSubmit}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField(null)}
-              />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.muted} />
-              </TouchableOpacity>
-            </View>
+              />,
+              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8} accessibilityRole="button">
+                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.mutedForeground} />
+              </Pressable>
+            )}
 
-            <TouchableOpacity
+            <PressableScale
               onPress={handleSubmit}
               disabled={loading}
-              style={[styles.submitBtn, { backgroundColor: loading ? colors.muted : colors.primary }]}
-              activeOpacity={0.88}
+              style={[styles.submit, { backgroundColor: colors.primary, opacity: loading ? 0.7 : 1 }]}
+              accessibilityRole="button"
             >
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.submitText}>{mode === 'signin' ? t('auth.signIn') : t('auth.signUp')}</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                haptics.light();
-                setMode(mode === 'signin' ? 'signup' : 'signin');
-              }}
-              style={styles.toggleBtn}
-            >
-              <Text style={[styles.toggleText, { color: colors.muted }]}>
-                {mode === 'signin' ? t('auth.dontHaveAccount') : t('auth.alreadyHaveAccount')}
-                <Text style={{ color: colors.primary, fontFamily: 'Nunito_700Bold' }}>
-                  {mode === 'signin' ? t('auth.signUp') : t('auth.signIn')}
-                </Text>
-              </Text>
-            </TouchableOpacity>
+              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{mode === 'signin' ? t('auth.signIn') : t('auth.signUp')}</Text>}
+            </PressableScale>
           </View>
         </View>
       </ScrollView>
@@ -228,32 +241,23 @@ export default function AuthScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 8, alignItems: 'flex-end' },
-  guestBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 },
-  guestText: { fontSize: 14, fontFamily: 'Nunito_600SemiBold' },
-  body: { flex: 1, alignItems: 'center', paddingHorizontal: 28, paddingTop: 20 },
-  logoCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  appName: { fontSize: 32, fontFamily: 'Nunito_800ExtraBold', marginBottom: 6 },
-  tagline: { fontSize: 16, fontFamily: 'Nunito_400Regular', marginBottom: 36 },
-  form: { width: '100%', gap: 14 },
-  inputGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  input: { flex: 1, fontSize: 15, fontFamily: 'Nunito_400Regular' },
-  submitBtn: { borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 8 },
-  submitText: { color: '#fff', fontSize: 17, fontFamily: 'Nunito_800ExtraBold' },
-  toggleBtn: { alignItems: 'center', marginTop: 8 },
-  toggleText: { fontSize: 14, fontFamily: 'Nunito_400Regular' },
+  hero: { height: 300, overflow: 'hidden', justifyContent: 'space-between' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logo: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  brandText: { color: '#fff', fontSize: 20, fontFamily: font.extrabold, letterSpacing: -0.3 },
+  guestBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 12, height: 34, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.2)' },
+  guestText: { color: '#fff', fontSize: 13, fontFamily: font.semibold },
+  heroText: { paddingHorizontal: space.md, paddingBottom: space.xxl + space.md, gap: 6 },
+  heroTitle: { color: '#fff', fontSize: 28, lineHeight: 34, fontFamily: font.extrabold, letterSpacing: -0.6 },
+  heroSub: { color: 'rgba(255,255,255,0.85)', fontSize: 15, fontFamily: font.medium },
+  sheet: { flex: 1, marginTop: -space.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingHorizontal: space.md, paddingTop: space.lg },
+  segment: { flexDirection: 'row', padding: 4, borderRadius: radius.pill },
+  segmentBtn: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segmentActive: { boxShadow: '0px 1px 4px rgba(0,0,0,0.12)' } as any,
+  form: { gap: space.sm, marginTop: space.md },
+  field: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 54, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1.5 },
+  input: { flex: 1, fontSize: 15, fontFamily: font.medium, padding: 0, outlineStyle: 'none' } as any,
+  submit: { height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
+  submitText: { color: '#fff', fontSize: 16, fontFamily: font.bold },
 });

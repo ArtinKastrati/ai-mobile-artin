@@ -20,6 +20,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { MapPicker } from '@/components/MapPicker';
 import { goBack } from '@/lib/navigation';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 export default function AddressesScreen() {
   const colors = useColors();
@@ -101,20 +102,7 @@ export default function AddressesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity
-          onPress={() => {
-            haptics.light();
-            goBack('/profile');
-          }}
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('addresses.title')}</Text>
-        <View style={{ width: 28 }} />
-      </View>
+      <ScreenHeader title={t('addresses.title')} fallback="/profile" />
 
       {/* Address List */}
       <FlatList
@@ -296,7 +284,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backBtn: { padding: 4 },
-  title: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
+  title: { fontSize: 20, fontFamily: 'App-ExtraBold' },
   list: { padding: 16, gap: 12 },
   addressCard: {
     flexDirection: 'row',
@@ -308,14 +296,14 @@ const styles = StyleSheet.create({
   },
   cardInfo: { flex: 1, gap: 4 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cardLabel: { fontSize: 16, fontFamily: 'Nunito_700Bold' },
-  cardDetails: { fontSize: 13, fontFamily: 'Nunito_400Regular', lineHeight: 18 },
-  cardNotes: { fontSize: 12, fontFamily: 'Nunito_400Regular', marginTop: 2 },
+  cardLabel: { fontSize: 16, fontFamily: 'App-Bold' },
+  cardDetails: { fontSize: 13, fontFamily: 'App-Regular', lineHeight: 18 },
+  cardNotes: { fontSize: 12, fontFamily: 'App-Regular', marginTop: 2 },
   cardActions: { flexDirection: 'row', gap: 8 },
   actionBtn: { padding: 8 },
   empty: { alignItems: 'center', paddingTop: 80, gap: 12, paddingHorizontal: 40 },
-  emptyTitle: { fontSize: 22, fontFamily: 'Nunito_800ExtraBold' },
-  emptyText: { fontSize: 14, fontFamily: 'Nunito_400Regular', textAlign: 'center', lineHeight: 20 },
+  emptyTitle: { fontSize: 22, fontFamily: 'App-ExtraBold' },
+  emptyText: { fontSize: 14, fontFamily: 'App-Regular', textAlign: 'center', lineHeight: 20 },
   floatingBtn: {
     position: 'absolute',
     left: 20,
@@ -329,7 +317,7 @@ const styles = StyleSheet.create({
     boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.15)',
     elevation: 6,
   },
-  floatingBtnText: { color: '#fff', fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },
+  floatingBtnText: { color: '#fff', fontSize: 16, fontFamily: 'App-ExtraBold' },
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
   modalContent: {
     borderTopLeftRadius: 24,
@@ -345,16 +333,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
-  modalTitle: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
+  modalTitle: { fontSize: 20, fontFamily: 'App-ExtraBold' },
   formGroup: { gap: 6 },
-  formLabel: { fontSize: 11, fontFamily: 'Nunito_700Bold', textTransform: 'uppercase', letterSpacing: 0.5 },
+  formLabel: { fontSize: 11, fontFamily: 'App-Bold', textTransform: 'uppercase', letterSpacing: 0.5 },
   formInput: {
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    fontFamily: 'Nunito_400Regular',
+    fontFamily: 'App-Regular',
   },
   submitBtn: { alignItems: 'center', paddingVertical: 15, borderRadius: 14 },
-  submitBtnText: { color: '#fff', fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },
+  submitBtnText: { color: '#fff', fontSize: 16, fontFamily: 'App-ExtraBold' },
 });

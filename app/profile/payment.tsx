@@ -6,6 +6,7 @@ import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 /**
  * Card payments need a payment provider (and server-side prices) first.
@@ -19,20 +20,7 @@ export default function PaymentMethodsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity
-          onPress={() => {
-            haptics.light();
-            goBack('/profile');
-          }}
-          style={styles.backBtn}
-          accessibilityLabel={t('common.back')}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('payment.title')}</Text>
-        <View style={{ width: 28 }} />
-      </View>
+      <ScreenHeader title={t('payment.title')} fallback="/profile" />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
         {/* Cash: available now */}
@@ -82,7 +70,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backBtn: { padding: 4 },
-  title: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
+  title: { fontSize: 20, fontFamily: 'App-ExtraBold' },
   content: { padding: 20, gap: 12 },
   option: {
     flexDirection: 'row',
@@ -93,11 +81,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   iconWrap: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  optionTitle: { fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },
-  optionDesc: { fontSize: 13, fontFamily: 'Nunito_400Regular', marginTop: 2 },
+  optionTitle: { fontSize: 16, fontFamily: 'App-ExtraBold' },
+  optionDesc: { fontSize: 13, fontFamily: 'App-Regular', marginTop: 2 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  badgeText: { fontSize: 11, fontFamily: 'Nunito_800ExtraBold', textTransform: 'uppercase', letterSpacing: 0.5 },
+  badgeText: { fontSize: 11, fontFamily: 'App-ExtraBold', textTransform: 'uppercase', letterSpacing: 0.5 },
   notice: { alignItems: 'center', gap: 10, paddingTop: 40, paddingHorizontal: 24 },
-  noticeTitle: { fontSize: 18, fontFamily: 'Nunito_800ExtraBold', textAlign: 'center' },
-  noticeText: { fontSize: 14, fontFamily: 'Nunito_400Regular', textAlign: 'center', lineHeight: 20 },
+  noticeTitle: { fontSize: 18, fontFamily: 'App-ExtraBold', textAlign: 'center' },
+  noticeText: { fontSize: 14, fontFamily: 'App-Regular', textAlign: 'center', lineHeight: 20 },
 });

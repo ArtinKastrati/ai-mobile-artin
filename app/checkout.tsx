@@ -1,14 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Platform,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, ActivityIndicator } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -22,6 +13,9 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { goBack } from '@/lib/navigation';
+import { IconButton } from '@/components/ui/IconButton';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 
 export default function CheckoutScreen() {
   const colors = useColors();
@@ -169,172 +163,157 @@ export default function CheckoutScreen() {
     );
   };
 
-  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const topPadding = Platform.OS === 'web' ? 12 : insets.top;
+  const itemCount = items.reduce((n, i) => n + i.quantity, 0);
+
+  const addressIcon = (label: string) =>
+    label.toLowerCase().includes('home') || label.toLowerCase().includes('shtëpi')
+      ? 'home'
+      : label.toLowerCase().includes('work') || label.toLowerCase().includes('pun')
+      ? 'briefcase'
+      : 'location';
+
+  const Divider = () => <View style={[styles.divider, { backgroundColor: colors.surfaceAlt }]} />;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
-        <TouchableOpacity
+      <View style={[styles.header, { paddingTop: topPadding + 8, borderBottomColor: colors.border }]}>
+        <IconButton
+          icon="close"
+          size={38}
           onPress={() => {
             haptics.light();
             goBack('/');
           }}
-          style={styles.closeBtn}
-        >
-          <Ionicons name="close" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('checkout.title')}</Text>
-        <View style={{ width: 36 }} />
+          accessibilityLabel={t('common.back')}
+        />
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={[type.h3, { color: colors.foreground }]}>{t('checkout.title')}</Text>
+          {restaurant ? (
+            <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{restaurant.name}</Text>
+          ) : null}
+        </View>
+        <View style={{ width: 38 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false}>
-        {/* Order Summary */}
-        <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.orderSummary')}</Text>
-          {items.map((item) => {
-            const modifiersCost = item.selectedModifiers?.reduce((sum, m) => sum + m.price, 0) || 0;
-            const singleItemPrice = item.menuItem.price + modifiersCost;
-            return (
-              <View key={item.id} style={styles.orderItem}>
-                <Image source={{ uri: sizedImage(item.menuItem.imageUrl, 44) }} style={styles.itemImg} contentFit="cover" />
-                <View style={styles.itemInfo}>
-                  <Text style={[styles.itemName, { color: colors.foreground }]} numberOfLines={1}>
-                    {item.menuItem.name}
-                  </Text>
-                  {item.selectedModifiers && item.selectedModifiers.length > 0 && (
-                    <Text style={{ fontSize: 11, color: colors.muted, marginTop: 1, fontFamily: 'Nunito_400Regular' }}>
-                      {item.selectedModifiers.map(m => m.choiceName).join(' · ')}
-                    </Text>
-                  )}
-                  {item.specialInstructions ? (
-                    <Text style={{ fontSize: 11, color: colors.muted, fontStyle: 'italic', marginTop: 1, fontFamily: 'Nunito_400Regular' }} numberOfLines={1}>
-                      "{item.specialInstructions}"
-                    </Text>
-                  ) : null}
-                  <Text style={[styles.itemQty, { color: colors.muted, marginTop: 2 }]}>× {item.quantity}</Text>
-                </View>
-                <Text style={[styles.itemPrice, { color: colors.foreground }]}>
-                  €{(singleItemPrice * item.quantity).toFixed(2)}
-                </Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 130 }} showsVerticalScrollIndicator={false}>
+        {/* Delivery */}
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <Text style={[type.h2, { color: colors.foreground }]}>{t('checkout.deliverySection')}</Text>
+            {restaurant ? (
+              <View style={[styles.etaPill, { backgroundColor: colors.surfaceAlt }]}>
+                <Ionicons name="time-outline" size={14} color={colors.foreground} />
+                <Text style={[type.smallBold, { color: colors.foreground }]}>{restaurant.deliveryTime}</Text>
               </View>
-            );
-          })}
-        </View>
-
-        {/* Address Selector */}
-        <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.deliveryAddress')}</Text>
-            <TouchableOpacity onPress={() => { haptics.light(); router.push('/profile/addresses'); }}>
-              <Text style={[styles.manageText, { color: colors.primary }]}>
-                {addresses.length > 0 ? t('common.manage') : t('addresses.addNew')}
-              </Text>
-            </TouchableOpacity>
+            ) : null}
           </View>
 
-          {addresses.length === 0 ? (
-            <TouchableOpacity
-              onPress={() => {
-                haptics.medium();
-                router.push('/profile/addresses');
-              }}
-              style={[styles.noAddressBtn, { borderColor: colors.primary }]}
-            >
-              <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
-              <Text style={[styles.noAddressText, { color: colors.primary }]}>{t('addresses.addNew')}</Text>
-            </TouchableOpacity>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.addressScroll}>
-              {addresses.map((addr) => {
-                const isSelected = selectedAddressId === addr.id;
-                return (
-                  <TouchableOpacity
-                    key={addr.id}
-                    onPress={() => {
-                      haptics.light();
-                      setSelectedAddressId(addr.id);
-                    }}
-                    style={[
-                      styles.checkoutAddressCard,
-                      {
-                        backgroundColor: colors.background,
-                        borderColor: isSelected ? colors.primary : colors.border,
-                        borderWidth: isSelected ? 1.5 : 1,
-                      },
-                    ]}
-                  >
-                    <View style={styles.addressLabelRow}>
-                      <Ionicons
-                        name={
-                          addr.label.toLowerCase().includes('home') || addr.label.includes('🏠')
-                            ? 'home'
-                            : addr.label.toLowerCase().includes('work') || addr.label.includes('🏢')
-                            ? 'business'
-                            : 'location'
-                        }
-                        size={14}
-                        color={isSelected ? colors.primary : colors.muted}
-                      />
-                      <Text style={[styles.checkoutAddressLabel, { color: colors.foreground }]} numberOfLines={1}>
-                        {addr.label}
-                      </Text>
-                    </View>
-                    <Text style={[styles.checkoutAddressDetails, { color: colors.mutedForeground }]} numberOfLines={2}>
-                      {addr.details}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
+          {addresses.map((addr) => {
+            const selected = selectedAddressId === addr.id;
+            return (
+              <Pressable
+                key={addr.id}
+                onPress={() => {
+                  haptics.selection();
+                  setSelectedAddressId(addr.id);
+                }}
+                style={[styles.option, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.background }]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+              >
+                <View style={[styles.optionIcon, { backgroundColor: selected ? colors.primary : colors.surfaceAlt }]}>
+                  <Ionicons name={addressIcon(addr.label)} size={18} color={selected ? '#fff' : colors.foreground} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={1}>{addr.label}</Text>
+                  <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={2}>{addr.details}</Text>
+                </View>
+                <View style={[styles.radio, { borderColor: selected ? colors.primary : colors.border }]}>
+                  {selected && <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />}
+                </View>
+              </Pressable>
+            );
+          })}
 
-        {/* Notes */}
-        <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.driverNote')}</Text>
-          <View
-            style={[
-              styles.inputWrapper,
-              {
-                borderColor: isNoteFocused ? colors.primary : colors.border,
-                backgroundColor: colors.background,
-                borderWidth: 1.5,
-              },
-            ]}
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              router.push('/profile/addresses');
+            }}
+            style={[styles.option, styles.dashed, { borderColor: colors.border }]}
+            accessibilityRole="button"
           >
-            <Ionicons name="chatbubble-outline" size={18} color={isNoteFocused ? colors.primary : colors.muted} style={{ marginTop: 2 }} />
+            <View style={[styles.optionIcon, { backgroundColor: colors.primaryLight }]}>
+              <Ionicons name={addresses.length > 0 ? 'create-outline' : 'add'} size={18} color={colors.primary} />
+            </View>
+            <Text style={[type.bodyBold, { color: colors.primary, flex: 1 }]}>
+              {addresses.length > 0 ? t('common.manage') : t('addresses.addNew')}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+
+          <View style={[styles.inputBox, { backgroundColor: colors.surfaceAlt, borderColor: isNoteFocused ? colors.primary : 'transparent' }]}>
+            <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.mutedForeground} style={{ marginTop: 2 }} />
             <TextInput
               style={[styles.input, { color: colors.foreground }]}
-              placeholder={t('checkout.driverNotePlaceholder')}
+              placeholder={`${t('checkout.driverNote')} · ${t('checkout.driverNotePlaceholder')}`}
               placeholderTextColor={colors.muted}
               value={note}
               onChangeText={setNote}
               multiline
+              maxLength={200}
               onFocus={() => setIsNoteFocused(true)}
               onBlur={() => setIsNoteFocused(false)}
             />
           </View>
         </View>
 
-        {/* Promo Codes */}
-        <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-            {t('checkout.promoCode')}
-          </Text>
+        <Divider />
+
+        {/* Payment */}
+        <View style={styles.section}>
+          <Text style={[type.h2, styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.payment')}</Text>
+          <View style={[styles.option, { borderColor: colors.primary, backgroundColor: colors.primaryLight }]} accessibilityRole="radio" accessibilityState={{ checked: true }}>
+            <View style={[styles.optionIcon, { backgroundColor: colors.primary }]}>
+              <Ionicons name="cash-outline" size={18} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyBold, { color: colors.foreground }]}>{t('checkout.cashOnDelivery')}</Text>
+              <Text style={[type.small, { color: colors.mutedForeground }]}>{t('checkout.payWithCash')}</Text>
+            </View>
+            <View style={[styles.radio, { borderColor: colors.primary }]}>
+              <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />
+            </View>
+          </View>
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              router.push('/profile/payment');
+            }}
+            style={[styles.option, { borderColor: colors.border, opacity: 0.7 }]}
+            accessibilityRole="button"
+          >
+            <View style={[styles.optionIcon, { backgroundColor: colors.surfaceAlt }]}>
+              <Ionicons name="card-outline" size={18} color={colors.mutedForeground} />
+            </View>
+            <Text style={[type.bodyBold, { color: colors.foreground, flex: 1 }]}>{t('payment.cardSoon')}</Text>
+            <View style={[styles.tag, { backgroundColor: colors.surfaceAlt }]}>
+              <Text style={[styles.tagText, { color: colors.mutedForeground }]}>{t('payment.soon')}</Text>
+            </View>
+          </Pressable>
+        </View>
+
+        <Divider />
+
+        {/* Promo code */}
+        <View style={styles.section}>
+          <Text style={[type.h2, styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.promoCode')}</Text>
           <View style={styles.promoRow}>
-            <View
-              style={[
-                styles.promoInputWrapper,
-                {
-                  borderColor: isPromoFocused ? colors.primary : colors.border,
-                  backgroundColor: colors.background,
-                  borderWidth: 1.5,
-                },
-              ]}
-            >
-              <Ionicons name="gift-outline" size={18} color={isPromoFocused ? colors.primary : colors.muted} />
+            <View style={[styles.inputBox, styles.promoInput, { backgroundColor: colors.surfaceAlt, borderColor: isPromoFocused ? colors.primary : 'transparent' }]}>
+              <Ionicons name="pricetag-outline" size={18} color={colors.mutedForeground} />
               <TextInput
-                style={[styles.input, { color: colors.foreground, minHeight: 38 }]}
+                style={[styles.input, { color: colors.foreground }]}
                 placeholder={t('checkout.promoPlaceholder')}
                 placeholderTextColor={colors.muted}
                 value={promoCode}
@@ -346,126 +325,99 @@ export default function CheckoutScreen() {
                 autoCorrect={false}
                 onFocus={() => setIsPromoFocused(true)}
                 onBlur={() => setIsPromoFocused(false)}
+                onSubmitEditing={handleApplyPromo}
               />
             </View>
-            <TouchableOpacity
-              onPress={handleApplyPromo}
-              style={[styles.promoApplyBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={styles.promoApplyBtnText}>
-                {t('common.apply')}
-              </Text>
-            </TouchableOpacity>
+            <PressableScale onPress={handleApplyPromo} style={[styles.applyBtn, { backgroundColor: colors.foreground }]} accessibilityRole="button">
+              <Text style={[styles.applyText, { color: colors.background }]}>{t('common.apply')}</Text>
+            </PressableScale>
           </View>
           {appliedPromo ? (
-            <View style={styles.promoSuccessRow}>
+            <View style={[styles.feedback, { backgroundColor: colors.successLight }]}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-              <Text style={[styles.promoSuccessText, { color: colors.success }]}>
-                {appliedPromo === 'FAST20'
-                  ? t('checkout.fast20Applied')
-                  : t('checkout.freeApplied')}
+              <Text style={[type.smallBold, { color: colors.success }]}>
+                {appliedPromo === 'FAST20' ? t('checkout.fast20Applied') : t('checkout.freeApplied')}
               </Text>
             </View>
           ) : null}
           {promoError ? (
-            <Text style={[styles.promoErrorText, { color: colors.error }]}>{promoError}</Text>
+            <View style={[styles.feedback, { backgroundColor: colors.errorLight }]}>
+              <Ionicons name="alert-circle" size={16} color={colors.error} />
+              <Text style={[type.smallBold, { color: colors.error }]}>{promoError}</Text>
+            </View>
           ) : null}
         </View>
 
-        {/* Payment: Cash on Delivery now, cards coming soon */}
-        <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.payment')}</Text>
-          </View>
+        <Divider />
 
-          <View style={[styles.addressScroll, { flexDirection: 'row' }]}>
-            <View
-              style={[
-                styles.checkoutPaymentCard,
-                { backgroundColor: colors.background, borderColor: colors.primary, borderWidth: 1.5 },
-              ]}
-            >
-              <View style={styles.addressLabelRow}>
-                <Ionicons name="cash-outline" size={16} color={colors.primary} />
-                <Text style={[styles.checkoutAddressLabel, { color: colors.foreground }]}>
-                  {t('checkout.codShort')}
-                </Text>
+        {/* Order summary */}
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <Text style={[type.h2, { color: colors.foreground }]}>{t('checkout.orderSummary')}</Text>
+            <Text style={[type.small, { color: colors.mutedForeground }]}>{itemCount === 1 ? t('checkout.itemsCountOne') : t('checkout.itemsCount', { count: String(itemCount) })}</Text>
+          </View>
+          {items.map((item) => {
+            const unit = item.menuItem.price + (item.selectedModifiers?.reduce((sum, m) => sum + m.price, 0) || 0);
+            return (
+              <View key={item.id} style={styles.line}>
+                <View style={[styles.qtyBox, { backgroundColor: colors.surfaceAlt }]}>
+                  <Text style={[type.smallBold, { color: colors.foreground }]}>{item.quantity}×</Text>
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={2}>{item.menuItem.name}</Text>
+                  {item.selectedModifiers && item.selectedModifiers.length > 0 && (
+                    <Text style={[type.small, { color: colors.mutedForeground }]}>{item.selectedModifiers.map((m) => m.choiceName).join(' · ')}</Text>
+                  )}
+                  {item.specialInstructions ? (
+                    <Text style={[type.small, { color: colors.mutedForeground, fontStyle: 'italic' }]} numberOfLines={1}>“{item.specialInstructions}”</Text>
+                  ) : null}
+                </View>
+                <Text style={[type.bodyBold, { color: colors.foreground }]}>€{(unit * item.quantity).toFixed(2)}</Text>
               </View>
-              <Text style={[styles.checkoutAddressDetails, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {t('checkout.cashOnDelivery')}
-              </Text>
-            </View>
+            );
+          })}
 
-            <TouchableOpacity
-              onPress={() => { haptics.light(); router.push('/profile/payment'); }}
-              style={[
-                styles.checkoutPaymentCard,
-                { backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, opacity: 0.6 },
-              ]}
-            >
-              <View style={styles.addressLabelRow}>
-                <Ionicons name="card-outline" size={16} color={colors.muted} />
-                <Text style={[styles.checkoutAddressLabel, { color: colors.foreground }]}>
-                  {t('payment.cardSoon')}
-                </Text>
-              </View>
-              <Text style={[styles.checkoutAddressDetails, { color: colors.primary }]} numberOfLines={1}>
-                {t('payment.soon')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Totals Summary */}
-        <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <View style={styles.totalRow}>
-            <Text style={[styles.totalLabel, { color: colors.muted }]}>{t('checkout.subtotal')}</Text>
-            <Text style={[styles.totalValue, { color: colors.foreground }]}>€{total.toFixed(2)}</Text>
-          </View>
-
-          {discountValue > 0 ? (
+          <View style={[styles.totals, { borderTopColor: colors.border }]}>
             <View style={styles.totalRow}>
-              <Text style={[styles.totalLabel, { color: colors.success }]}>
-                {t('checkout.discount')} ({appliedPromo})
-              </Text>
-              <Text style={[styles.totalValue, { color: colors.success }]}>
-                -€{discountValue.toFixed(2)}
+              <Text style={[type.body, { color: colors.mutedForeground }]}>{t('checkout.subtotal')}</Text>
+              <Text style={[type.body, { color: colors.foreground }]}>€{total.toFixed(2)}</Text>
+            </View>
+            {discountValue > 0 ? (
+              <View style={styles.totalRow}>
+                <Text style={[type.body, { color: colors.success }]}>{t('checkout.discount')} ({appliedPromo})</Text>
+                <Text style={[type.bodyBold, { color: colors.success }]}>−€{discountValue.toFixed(2)}</Text>
+              </View>
+            ) : null}
+            <View style={styles.totalRow}>
+              <Text style={[type.body, { color: colors.mutedForeground }]}>{t('checkout.deliveryFee')}</Text>
+              <Text style={[type.body, { color: deliveryFeeFinal === 0 ? colors.success : colors.foreground }]}>
+                {deliveryFeeFinal === 0 ? t('checkout.free') : `€${deliveryFeeFinal.toFixed(2)}`}
               </Text>
             </View>
-          ) : null}
-
-          <View style={styles.totalRow}>
-            <Text style={[styles.totalLabel, { color: colors.muted }]}>{t('checkout.deliveryFee')}</Text>
-            <Text
-              style={[
-                styles.totalValue,
-                { color: deliveryFeeFinal === 0 ? colors.success : colors.foreground },
-              ]}
-            >
-              {deliveryFeeFinal === 0 ? t('checkout.free') : `€${deliveryFeeFinal.toFixed(2)}`}
-            </Text>
-          </View>
-
-          <View style={[styles.totalRow, styles.grandRow, { borderTopColor: colors.border }]}>
-            <Text style={[styles.grandLabel, { color: colors.foreground }]}>{t('checkout.total')}</Text>
-            <Text style={[styles.grandValue, { color: colors.primary }]}>€{grandTotal.toFixed(2)}</Text>
+            <View style={[styles.totalRow, { marginTop: space.xs }]}>
+              <Text style={[type.h3, { color: colors.foreground }]}>{t('checkout.total')}</Text>
+              <Text style={[type.h2, { color: colors.foreground }]}>€{grandTotal.toFixed(2)}</Text>
+            </View>
           </View>
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16, backgroundColor: colors.card }]}>
-        <TouchableOpacity
+      <View style={[styles.footer, { paddingBottom: insets.bottom + space.md, backgroundColor: colors.background, borderTopColor: colors.border }]}>
+        <PressableScale
           onPress={handlePlaceOrder}
-          style={[styles.orderBtn, { backgroundColor: loading ? colors.muted : colors.primary }]}
-          activeOpacity={0.88}
           disabled={loading}
+          accessibilityRole="button"
+          style={[styles.orderBtn, { backgroundColor: colors.primary, opacity: loading ? 0.7 : 1 }]}
         >
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.orderBtnText}>{t('checkout.placeOrder', { total: '€' + grandTotal.toFixed(2) })}</Text>
+            <>
+              <Text style={styles.orderText}>{t('checkout.placeOrderTitle')}</Text>
+              <Text style={styles.orderText}>€{grandTotal.toFixed(2)}</Text>
+            </>
           )}
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </View>
   );
@@ -476,98 +428,49 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingBottom: space.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  closeBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
-  section: { margin: 16, marginBottom: 0, borderRadius: 16, padding: 16, gap: 12 },
-  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  manageText: { fontSize: 13, fontFamily: 'Nunito_700Bold' },
-  sectionTitle: { fontSize: 15, fontFamily: 'Nunito_700Bold', marginBottom: 4 },
-  orderItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  itemImg: { width: 44, height: 44, borderRadius: 10 },
-  itemInfo: { flex: 1 },
-  itemName: { fontSize: 13, fontFamily: 'Nunito_600SemiBold' },
-  itemQty: { fontSize: 12, fontFamily: 'Nunito_400Regular' },
-  itemPrice: { fontSize: 13, fontFamily: 'Nunito_700Bold' },
-  addressScroll: { gap: 12, paddingVertical: 4 },
-  checkoutAddressCard: {
-    width: 170,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
-  },
-  checkoutPaymentCard: {
-    width: 150,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
-  },
-  addressLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  checkoutAddressLabel: { fontSize: 14, fontFamily: 'Nunito_700Bold' },
-  checkoutAddressDetails: { fontSize: 12, fontFamily: 'Nunito_400Regular', lineHeight: 16 },
-  noAddressBtn: {
+  section: { paddingHorizontal: space.md, paddingVertical: space.lg, gap: space.sm },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
+  sectionTitle: { marginBottom: 2 },
+  divider: { height: 8 },
+  etaPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: space.sm,
+    padding: space.sm,
+    borderRadius: radius.lg,
     borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: 12,
-    paddingVertical: 14,
-    marginTop: 4,
   },
-  noAddressText: { fontSize: 14, fontFamily: 'Nunito_700Bold' },
-  inputWrapper: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
-    borderRadius: 12,
-    padding: 10,
-  },
-  input: { flex: 1, fontSize: 14, fontFamily: 'Nunito_400Regular', minHeight: 40, paddingVertical: Platform.OS === 'ios' ? 4 : 0 },
-  promoRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  promoInputWrapper: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 8 : 4,
-  },
-  promoApplyBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 12,
-    justifyContent: 'center',
-  },
-  promoApplyBtnText: { color: '#fff', fontSize: 14, fontFamily: 'Nunito_700Bold' },
-  promoSuccessRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 },
-  promoSuccessText: { fontSize: 12, fontFamily: 'Nunito_600SemiBold' },
-  promoErrorText: { fontSize: 12, fontFamily: 'Nunito_600SemiBold', marginTop: -4 },
-  paymentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  payIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  payLabel: { flex: 1, fontSize: 14, fontFamily: 'Nunito_600SemiBold' },
-  selectedDot: { width: 18, height: 18, borderRadius: 9 },
+  dashed: { borderStyle: 'dashed' },
+  optionIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  tagText: { fontSize: 11, fontFamily: font.bold },
+  inputBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1.5 },
+  input: { flex: 1, fontSize: 15, fontFamily: font.medium, minHeight: 22, padding: 0, outlineStyle: 'none' } as any,
+  promoRow: { flexDirection: 'row', gap: space.xs },
+  promoInput: { flex: 1, alignItems: 'center' },
+  applyBtn: { paddingHorizontal: space.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  applyText: { fontSize: 15, fontFamily: font.bold },
+  feedback: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.sm, paddingVertical: 8, borderRadius: radius.sm },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingVertical: 6 },
+  qtyBox: { minWidth: 34, height: 28, paddingHorizontal: 6, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  totals: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm, marginTop: space.xs, gap: 6 },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  totalLabel: { fontSize: 14, fontFamily: 'Nunito_400Regular' },
-  totalValue: { fontSize: 14, fontFamily: 'Nunito_600SemiBold' },
-  grandRow: { marginTop: 4, paddingTop: 10, borderTopWidth: 1 },
-  grandLabel: { fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },
-  grandValue: { fontSize: 18, fontFamily: 'Nunito_800ExtraBold' },
-  footer: { paddingHorizontal: 20, paddingTop: 16 },
-  orderBtn: { borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
-  orderBtnText: { color: '#fff', fontSize: 17, fontFamily: 'Nunito_800ExtraBold' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  orderBtn: {
+    height: 56,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+  },
+  orderText: { color: '#fff', fontSize: 16, fontFamily: font.bold },
 });

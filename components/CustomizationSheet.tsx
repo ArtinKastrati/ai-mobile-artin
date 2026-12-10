@@ -1,25 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  ScrollView,
-  TextInput,
-  Platform,
-  KeyboardAvoidingView,
-} from 'react-native';
-import { Alert } from '@/lib/alert';
+import { View, Text, StyleSheet, Pressable, Modal, ScrollView, TextInput, Platform, KeyboardAvoidingView } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { sizedImage } from '@/lib/image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert } from '@/lib/alert';
+import { sizedImage } from '@/lib/image';
 import { useColors } from '@/hooks/useColors';
 import { useCart, SelectedModifier } from '@/context/CartContext';
 import { MenuItem, Restaurant, OptionChoice } from '@/data/mockData';
 import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/context/PreferencesContext';
+import { IconButton } from '@/components/ui/IconButton';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 
 type Props = {
   visible: boolean;
@@ -28,285 +21,220 @@ type Props = {
   restaurant: Restaurant;
 };
 
+/** Dish sheet: photo, description, options, notes and an add-to-basket bar. */
 export function CustomizationSheet({ visible, onClose, item, restaurant }: Props) {
-  if (!item) return null;
-
   const colors = useColors();
   const { t } = usePreferences();
   const insets = useSafeAreaInsets();
   const { addItem, clearAndAddItem, restaurant: cartRestaurant } = useCart();
 
-  // Selection states
-  // Key: groupTitle, Value: array of selected choice names
+  // groupTitle → selected choice names
   const [selections, setSelections] = useState<Record<string, string[]>>({});
   const [instructions, setInstructions] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [focusedInput, setFocusedInput] = useState(false);
+  const [focused, setFocused] = useState(false);
 
-  // Initialize selections with default or empty
   useEffect(() => {
-    if (visible && item) {
-      const initialSelections: Record<string, string[]> = {};
-      item.modifierGroups?.forEach((group) => {
-        // Pre-select first option if required and not multi-select
-        if (group.required && !group.multiSelect && group.choices.length > 0) {
-          initialSelections[group.title] = [group.choices[0].name];
-        } else {
-          initialSelections[group.title] = [];
-        }
-      });
-      setSelections(initialSelections);
-      setInstructions('');
-      setQuantity(1);
-    }
+    if (!visible || !item) return;
+    const initial: Record<string, string[]> = {};
+    item.modifierGroups?.forEach((g) => {
+      initial[g.title] = g.required && !g.multiSelect && g.choices.length > 0 ? [g.choices[0].name] : [];
+    });
+    setSelections(initial);
+    setInstructions('');
+    setQuantity(1);
   }, [visible, item]);
 
-  const handleSelectChoice = (groupTitle: string, choice: OptionChoice, multiSelect: boolean) => {
-    haptics.light();
-    setSelections((prev) => {
-      const current = prev[groupTitle] || [];
-      if (multiSelect) {
-        if (current.includes(choice.name)) {
-          return { ...prev, [groupTitle]: current.filter((c) => c !== choice.name) };
-        } else {
-          return { ...prev, [groupTitle]: [...current, choice.name] };
-        }
-      } else {
-        return { ...prev, [groupTitle]: [choice.name] };
-      }
-    });
-  };
-
-  // Flatten selections to SelectedModifier[]
   const selectedModifiers = useMemo<SelectedModifier[]>(() => {
     const list: SelectedModifier[] = [];
-    if (!item.modifierGroups) return list;
-
-    item.modifierGroups.forEach((group) => {
-      const selectedNames = selections[group.title] || [];
-      selectedNames.forEach((name) => {
-        const choice = group.choices.find((c) => c.name === name);
-        if (choice) {
-          list.push({
-            groupTitle: group.title,
-            choiceName: choice.name,
-            price: choice.price,
-          });
-        }
+    item?.modifierGroups?.forEach((g) => {
+      (selections[g.title] || []).forEach((name) => {
+        const choice = g.choices.find((c) => c.name === name);
+        if (choice) list.push({ groupTitle: g.title, choiceName: choice.name, price: choice.price });
       });
     });
     return list;
   }, [selections, item]);
 
-  // Pricing calculations
-  const modifiersPrice = useMemo(() => {
-    return selectedModifiers.reduce((sum, m) => sum + m.price, 0);
-  }, [selectedModifiers]);
+  if (!item) return null;
 
-  const singleItemPrice = item.price + modifiersPrice;
-  const totalPrice = singleItemPrice * quantity;
+  const unitPrice = item.price + selectedModifiers.reduce((sum, m) => sum + m.price, 0);
+  const totalPrice = unitPrice * quantity;
+
+  const select = (groupTitle: string, choice: OptionChoice, multi: boolean) => {
+    haptics.selection();
+    setSelections((prev) => {
+      const current = prev[groupTitle] || [];
+      if (!multi) return { ...prev, [groupTitle]: [choice.name] };
+      return {
+        ...prev,
+        [groupTitle]: current.includes(choice.name) ? current.filter((c) => c !== choice.name) : [...current, choice.name],
+      };
+    });
+  };
 
   const handleAdd = () => {
-    // 1. Validation check for required modifiers
-    if (item.modifierGroups) {
-      for (const group of item.modifierGroups) {
-        const selected = selections[group.title] || [];
-        if (group.required && selected.length === 0) {
-          haptics.notificationError();
-          Alert.alert(
-            t('customize.selectionRequired'),
-            t('customize.selectionRequiredMsg', { group: group.title })
-          );
-          return;
-        }
+    for (const g of item.modifierGroups ?? []) {
+      if (g.required && (selections[g.title] || []).length === 0) {
+        haptics.notificationError();
+        Alert.alert(t('customize.selectionRequired'), t('customize.selectionRequiredMsg', { group: g.title }));
+        return;
       }
     }
-
     haptics.heavy();
-
-    const executeAdd = (isClear: boolean) => {
-      if (isClear) {
-        clearAndAddItem(item, restaurant, selectedModifiers, instructions, quantity);
-      } else {
-        addItem(item, restaurant, selectedModifiers, instructions, quantity);
-      }
+    const notes = instructions.trim();
+    const run = (clear: boolean) => {
+      if (clear) clearAndAddItem(item, restaurant, selectedModifiers, notes, quantity);
+      else addItem(item, restaurant, selectedModifiers, notes, quantity);
       onClose();
     };
-
-    // 2. Conflict Guard checks
     if (cartRestaurant && cartRestaurant.id !== restaurant.id) {
       Alert.alert(
-        t('cart.conflictTitle') || 'Start a new basket?',
-        (t('cart.conflictBody') || 'Adding items from {newRest} will clear your current basket from {oldRest}.')
-          .replace('{newRest}', restaurant.name)
-          .replace('{oldRest}', cartRestaurant.name),
+        t('cart.conflictTitle'),
+        t('cart.conflictBody').replace('{newRest}', restaurant.name).replace('{oldRest}', cartRestaurant.name),
         [
-          { text: t('common.cancel') || 'Cancel', style: 'cancel' },
-          { 
-            text: t('cart.conflictConfirm') || 'Yes, start new basket', 
-            style: 'destructive',
-            onPress: () => executeAdd(true)
-          }
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('cart.conflictConfirm'), style: 'destructive', onPress: () => run(true) },
         ]
       );
     } else {
-      executeAdd(false);
+      run(false);
     }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
-          <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
-            
-            {/* Header */}
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
-                <Text style={[styles.modalPrice, { color: colors.primary }]}>{t('customize.basePrice')}: €{item.price.toFixed(2)}</Text>
-              </View>
-              <TouchableOpacity 
-                onPress={() => {
-                  haptics.light();
-                  onClose();
-                }} 
-                style={[styles.closeBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Ionicons name="close" size={20} color={colors.foreground} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Details Scroll */}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
-              {/* Food item Image & Info */}
-              <View style={styles.imageContainer}>
-                <Image source={{ uri: sizedImage(item.imageUrl, 480) }} style={styles.itemImage} contentFit="cover" />
-                <View style={styles.overlayTextContainer}>
-                  <Text style={styles.descriptionText}>{item.description}</Text>
-                </View>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('common.cancel')} />
+          <View style={[styles.sheet, { backgroundColor: colors.background }]}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
+              <View style={[styles.imageWrap, { backgroundColor: colors.surfaceAlt }]}>
+                <Image source={{ uri: sizedImage(item.imageUrl, 480) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
               </View>
 
-              {/* Modifier Groups */}
+              <View style={styles.body}>
+                <Text style={[type.h1, { color: colors.foreground }]}>{item.name}</Text>
+                <Text style={[type.h3, { color: colors.primary, marginTop: 4 }]}>€{item.price.toFixed(2)}</Text>
+                {item.description ? (
+                  <Text style={[type.body, { color: colors.mutedForeground, marginTop: space.xs }]}>{item.description}</Text>
+                ) : null}
+              </View>
+
               {item.modifierGroups?.map((group) => {
-                const selectedChoices = selections[group.title] || [];
+                const chosen = selections[group.title] || [];
                 return (
-                  <View key={group.title} style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View key={group.title} style={[styles.group, { borderTopColor: colors.border }]}>
                     <View style={styles.groupHeader}>
-                      <Text style={[styles.groupTitle, { color: colors.foreground }]}>{group.title}</Text>
-                      <View style={[
-                        styles.reqBadge, 
-                        { backgroundColor: group.required ? `${colors.primary}12` : `${colors.muted}15` }
-                      ]}>
-                        <Text style={[styles.reqText, { color: group.required ? colors.primary : colors.muted }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[type.h3, { color: colors.foreground }]}>{group.title}</Text>
+                        <Text style={[type.small, { color: colors.mutedForeground, marginTop: 2 }]}>
+                          {group.multiSelect ? t('customize.chooseAny') : t('customize.chooseOne')}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.tag,
+                          { backgroundColor: group.required ? colors.primaryLight : colors.surfaceAlt },
+                        ]}
+                      >
+                        <Text style={[styles.tagText, { color: group.required ? colors.primary : colors.mutedForeground }]}>
                           {group.required ? t('customize.required') : t('customize.optional')}
                         </Text>
                       </View>
                     </View>
 
-                    <View style={styles.choicesList}>
-                      {group.choices.map((choice) => {
-                        const isActive = selectedChoices.includes(choice.name);
-                        return (
-                          <TouchableOpacity
-                            key={choice.name}
-                            onPress={() => handleSelectChoice(group.title, choice, group.multiSelect)}
-                            activeOpacity={0.7}
-                            style={[styles.choiceRow, { borderBottomColor: colors.border }]}
+                    {group.choices.map((choice) => {
+                      const active = chosen.includes(choice.name);
+                      return (
+                        <Pressable
+                          key={choice.name}
+                          onPress={() => select(group.title, choice, group.multiSelect)}
+                          style={styles.choice}
+                          accessibilityRole={group.multiSelect ? 'checkbox' : 'radio'}
+                          accessibilityState={{ checked: active }}
+                        >
+                          <View
+                            style={[
+                              group.multiSelect ? styles.checkbox : styles.radio,
+                              { borderColor: active ? colors.primary : colors.border, backgroundColor: active && group.multiSelect ? colors.primary : 'transparent' },
+                            ]}
                           >
-                            <View style={styles.choiceLeft}>
-                              <Ionicons
-                                name={
-                                  group.multiSelect
-                                    ? isActive ? 'checkbox' : 'square-outline'
-                                    : isActive ? 'radio-button-on' : 'radio-button-off'
-                                }
-                                size={20}
-                                color={isActive ? colors.primary : colors.muted}
-                              />
-                              <Text style={[styles.choiceName, { color: colors.foreground }]}>{choice.name}</Text>
-                            </View>
-                            {choice.price > 0 && (
-                              <Text style={[styles.choicePrice, { color: colors.primary }]}>
-                                +€{choice.price.toFixed(2)}
-                              </Text>
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
+                            {active && group.multiSelect && <Ionicons name="checkmark" size={15} color="#fff" />}
+                            {active && !group.multiSelect && <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />}
+                          </View>
+                          <Text style={[type.body, { color: colors.foreground, flex: 1 }]}>{choice.name}</Text>
+                          {choice.price > 0 && (
+                            <Text style={[type.smallBold, { color: colors.mutedForeground }]}>+€{choice.price.toFixed(2)}</Text>
+                          )}
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 );
               })}
 
-              {/* Special Instructions */}
-              <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.groupTitle, { color: colors.foreground, marginBottom: 8 }]}>
-                  {t('customize.specialInstructions')}
-                </Text>
+              <View style={[styles.group, { borderTopColor: colors.border }]}>
+                <Text style={[type.h3, { color: colors.foreground, marginBottom: space.sm }]}>{t('customize.specialInstructions')}</Text>
                 <TextInput
                   style={[
-                    styles.instructionsInput,
-                    {
-                      color: colors.foreground,
-                      backgroundColor: colors.background,
-                      borderColor: focusedInput ? colors.primary : colors.border,
-                    }
+                    styles.input,
+                    { color: colors.foreground, backgroundColor: colors.surfaceAlt, borderColor: focused ? colors.primary : 'transparent' },
                   ]}
                   placeholder={t('customize.instructionsPlaceholder')}
                   placeholderTextColor={colors.muted}
                   value={instructions}
                   onChangeText={setInstructions}
-                  onFocus={() => setFocusedInput(true)}
-                  onBlur={() => setFocusedInput(false)}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
                   multiline
-                  numberOfLines={2}
+                  maxLength={200}
                 />
               </View>
             </ScrollView>
 
-            {/* Sticky Footer */}
-            <View style={[styles.footer, { paddingBottom: insets.bottom + 12, backgroundColor: colors.card, borderTopColor: colors.border }]}>
-              <View style={styles.footerRow}>
-                {/* Quantity Counter */}
-                <View style={[styles.qtySelector, { borderColor: colors.border }]}>
-                  <TouchableOpacity 
-                    onPress={() => {
-                      haptics.light();
-                      if (quantity > 1) setQuantity(quantity - 1);
-                    }}
-                    style={styles.qtyBtn}
-                  >
-                    <Ionicons name="remove" size={18} color={colors.foreground} />
-                  </TouchableOpacity>
-                  <Text style={[styles.qtyText, { color: colors.foreground }]}>{quantity}</Text>
-                  <TouchableOpacity 
-                    onPress={() => {
-                      haptics.light();
-                      setQuantity(quantity + 1);
-                    }}
-                    style={styles.qtyBtn}
-                  >
-                    <Ionicons name="add" size={18} color={colors.foreground} />
-                  </TouchableOpacity>
-                </View>
+            <IconButton
+              icon="close"
+              variant="floating"
+              size={38}
+              onPress={() => {
+                haptics.light();
+                onClose();
+              }}
+              accessibilityLabel={t('common.cancel')}
+              style={styles.close}
+            />
 
-                {/* Submit Add to Basket */}
-                <TouchableOpacity
-                  onPress={handleAdd}
-                  activeOpacity={0.88}
-                  style={[styles.addBtn, { backgroundColor: colors.primary }]}
+            <View style={[styles.footer, { paddingBottom: insets.bottom + space.sm, backgroundColor: colors.background, borderTopColor: colors.border }]}>
+              <View style={[styles.stepper, { backgroundColor: colors.surfaceAlt }]}>
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setQuantity((q) => Math.max(1, q - 1));
+                  }}
+                  style={styles.stepBtn}
+                  accessibilityLabel="−"
+                  disabled={quantity <= 1}
                 >
-                  <Text style={styles.addBtnText}>
-                    {t('customize.addToBasket')} · €{totalPrice.toFixed(2)}
-                  </Text>
-                </TouchableOpacity>
+                  <Ionicons name="remove" size={20} color={quantity <= 1 ? colors.muted : colors.foreground} />
+                </Pressable>
+                <Text style={[styles.qty, { color: colors.foreground }]}>{quantity}</Text>
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setQuantity((q) => Math.min(50, q + 1));
+                  }}
+                  style={styles.stepBtn}
+                  accessibilityLabel="+"
+                >
+                  <Ionicons name="add" size={20} color={colors.foreground} />
+                </Pressable>
               </View>
+              <PressableScale onPress={handleAdd} style={[styles.addBtn, { backgroundColor: colors.primary }]} accessibilityRole="button">
+                <Text style={styles.addText}>{t('customize.addToBasket')}</Text>
+                <Text style={styles.addText}>€{totalPrice.toFixed(2)}</Text>
+              </PressableScale>
             </View>
-
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -315,178 +243,53 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    height: '90%',
-    paddingTop: 18,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontFamily: 'Nunito_800ExtraBold',
-  },
-  modalPrice: {
-    fontSize: 13,
-    fontFamily: 'Nunito_600SemiBold',
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageContainer: {
-    position: 'relative',
-    marginHorizontal: 20,
-    marginBottom: 16,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  itemImage: {
-    width: '100%',
-    height: 180,
-  },
-  overlayTextContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    padding: 12,
-  },
-  descriptionText: {
-    color: '#fff',
-    fontSize: 12,
-    fontFamily: 'Nunito_400Regular',
-    lineHeight: 16,
-  },
-  groupCard: {
-    marginHorizontal: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 14,
-  },
-  groupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  groupTitle: {
-    fontSize: 15,
-    fontFamily: 'Nunito_700Bold',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  reqBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  reqText: {
-    fontSize: 10,
-    fontFamily: 'Nunito_800ExtraBold',
-    textTransform: 'uppercase',
-  },
-  choicesList: {
-    gap: 4,
-  },
-  choiceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 0.5,
-  },
-  choiceLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  choiceName: {
-    fontSize: 14,
-    fontFamily: 'Nunito_600SemiBold',
-  },
-  choicePrice: {
-    fontSize: 13,
-    fontFamily: 'Nunito_700Bold',
-  },
-  instructionsInput: {
-    borderRadius: 12,
-    borderWidth: 1,
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { maxHeight: '92%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden' },
+  imageWrap: { width: '100%', aspectRatio: 16 / 10 },
+  close: { position: 'absolute', top: space.md, right: space.md },
+  body: { padding: space.md, paddingTop: space.lg },
+  group: { marginHorizontal: space.md, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth },
+  groupHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginBottom: space.xs },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  tagText: { fontSize: 11, fontFamily: font.bold },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 12 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  input: {
+    minHeight: 72,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
-    fontFamily: 'Nunito_400Regular',
+    fontSize: 15,
+    fontFamily: font.medium,
     textAlignVertical: 'top',
-    height: 60,
-  },
+    outlineStyle: 'none',
+  } as any,
   footer: {
     position: 'absolute',
-    bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    ...Platform.select({
-      ios: {
-        boxShadow: '0px -2px 10px rgba(0, 0, 0, 0.06)',
-      },
-      android: { elevation: 8 },
-      web: { boxShadow: '0 -2px 10px rgba(0,0,0,0.06)' },
-    }),
-  },
-  footerRow: {
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  qtySelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  qtyBtn: {
-    paddingHorizontal: 12,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qtyText: {
-    fontSize: 16,
-    fontFamily: 'Nunito_700Bold',
-    minWidth: 20,
-    textAlign: 'center',
-  },
+  stepper: { flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: radius.pill, paddingHorizontal: 4 },
+  stepBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  qty: { minWidth: 22, textAlign: 'center', fontSize: 16, fontFamily: font.bold },
   addBtn: {
     flex: 1,
-    height: 48,
-    borderRadius: 14,
+    height: 52,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
   },
-  addBtnText: {
-    color: '#fff',
-    fontSize: 15,
-    fontFamily: 'Nunito_800ExtraBold',
-  },
+  addText: { color: '#fff', fontSize: 16, fontFamily: font.bold },
 });

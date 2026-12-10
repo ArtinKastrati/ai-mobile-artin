@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,6 +10,8 @@ import { useAuth } from '@/context/AuthContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 
 declare const __DEV__: boolean;
 
@@ -19,25 +21,36 @@ type MenuItemProps = {
   value?: string;
   onPress: () => void;
   danger?: boolean;
+  last?: boolean;
 };
 
-function MenuItem({ icon, label, value, onPress, danger }: MenuItemProps) {
+function MenuItem({ icon, label, value, onPress, danger, last }: MenuItemProps) {
   const colors = useColors();
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
-      activeOpacity={0.8}
-      style={[styles.menuItem, { backgroundColor: colors.card, borderColor: colors.border }]}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceAlt }]}
     >
-      <View style={[styles.menuIcon, { backgroundColor: danger ? '#FFF0EE' : colors.primaryLight }]}>
-        <Ionicons name={icon as any} size={20} color={danger ? colors.error : colors.primary} />
+      <View style={[styles.menuIcon, { backgroundColor: danger ? colors.errorLight : colors.surfaceAlt }]}>
+        <Ionicons name={icon as any} size={19} color={danger ? colors.error : colors.foreground} />
       </View>
-      <Text style={[styles.menuLabel, { color: danger ? colors.error : colors.foreground }]}>{label}</Text>
-      {value && (
-        <Text style={[styles.menuValue, { color: colors.muted }]}>{value}</Text>
-      )}
-      {!danger && <Ionicons name="chevron-forward" size={18} color={colors.muted} />}
-    </TouchableOpacity>
+      <View style={[styles.menuBody, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+        <Text style={[type.body, { flex: 1, color: danger ? colors.error : colors.foreground }]}>{label}</Text>
+        {value ? <Text style={[type.small, { color: colors.mutedForeground }]}>{value}</Text> : null}
+        {!danger && <Ionicons name="chevron-forward" size={17} color={colors.muted} />}
+      </View>
+    </Pressable>
+  );
+}
+
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
+  const colors = useColors();
+  return (
+    <View style={styles.section}>
+      {title ? <Text style={[type.label, styles.groupTitle, { color: colors.mutedForeground }]}>{title}</Text> : null}
+      <View style={[styles.group, { borderColor: colors.border, backgroundColor: colors.card }]}>{children}</View>
+    </View>
   );
 }
 
@@ -52,10 +65,13 @@ export default function ProfileScreen() {
     simulatedRestaurantId, 
     setSimulatedRole, 
     setSimulatedRestaurantId, 
-    restaurants 
+    restaurants,
+    orders,
+    favorites,
+    addresses,
   } = useData();
 
-  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const topPadding = Platform.OS === 'web' ? 20 : insets.top + 8;
 
   const requireAuth = (action: () => void) => {
     if (!session) {
@@ -165,334 +181,209 @@ export default function ProfileScreen() {
   const isDevelopment = typeof __DEV__ !== 'undefined' && __DEV__;
   const showDeveloperOptions = isDevelopment && (!session || role === 'admin');
 
+  const roleLook =
+    activeRole === 'admin'
+      ? { label: t('profile.admin'), icon: 'shield-checkmark', color: colors.info }
+      : activeRole === 'restaurant_admin'
+      ? { label: t('profile.restaurantAdmin'), icon: 'restaurant', color: colors.primary }
+      : activeRole === 'employee'
+      ? { label: t('profile.employee'), icon: 'briefcase', color: colors.success }
+      : { label: t('profile.client'), icon: 'person', color: colors.mutedForeground };
+
+  const stats = [
+    { key: 'orders', value: orders.length, label: t('profile.statOrders'), icon: 'receipt-outline', onPress: () => router.push('/orders') },
+    { key: 'fav', value: favorites.length, label: t('profile.statFavorites'), icon: 'heart-outline', onPress: () => router.push('/') },
+    { key: 'addr', value: addresses.length, label: t('profile.statAddresses'), icon: 'location-outline', onPress: () => requireAuth(() => router.push('/profile/addresses')) },
+  ];
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={{ paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('profile.title')}</Text>
+      <View style={[styles.header, { paddingTop: topPadding }]}>
+        <Text style={[type.display, { color: colors.foreground }]}>{t('profile.title')}</Text>
       </View>
 
-      <View style={[styles.avatarSection, { backgroundColor: colors.card }]}>
+      {/* Identity */}
+      <View style={styles.identity}>
         {avatarUrl ? (
-          <Image source={{ uri: avatarUrl }} style={styles.avatarImage} contentFit="cover" />
+          <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
         ) : (
-          <View style={[styles.avatar, { backgroundColor: showAdminDashboard ? '#7C3AED' : colors.primary }]}>
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
             <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text>
           </View>
         )}
-        <View style={styles.userInfo}>
-          <Text style={[styles.userName, { color: colors.foreground }]}>{displayName}</Text>
-          <Text style={[styles.userEmail, { color: colors.muted }]}>{email}</Text>
-          <View style={[
-            styles.roleBadge,
-            { 
-              backgroundColor: 
-                activeRole === 'admin' ? '#7C3AED18' : 
-                activeRole === 'restaurant_admin' ? '#FF950018' : 
-                activeRole === 'employee' ? '#34C75918' : 
-                `${colors.primary}18` 
-            }
-          ]}>
-            <Ionicons
-              name={
-                activeRole === 'admin' ? 'shield-checkmark' : 
-                activeRole === 'restaurant_admin' ? 'restaurant' : 
-                activeRole === 'employee' ? 'briefcase' : 
-                'person'
-              }
-              size={11}
-              color={
-                activeRole === 'admin' ? '#7C3AED' : 
-                activeRole === 'restaurant_admin' ? '#FF9500' : 
-                activeRole === 'employee' ? '#34C759' : 
-                colors.primary
-              }
-            />
-            <Text style={[
-              styles.roleText,
-              { 
-                color: 
-                  activeRole === 'admin' ? '#7C3AED' : 
-                  activeRole === 'restaurant_admin' ? '#FF9500' : 
-                  activeRole === 'employee' ? '#34C759' : 
-                  colors.primary 
-              }
-            ]}>
-              {activeRole === 'admin' ? t('profile.admin') : 
-               activeRole === 'restaurant_admin' ? t('profile.restaurantAdmin') : 
-               activeRole === 'employee' ? t('profile.employee') : 
-               t('profile.client')}
-            </Text>
-          </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.h1, { color: colors.foreground }]} numberOfLines={1}>{displayName}</Text>
+          <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={1}>{email}</Text>
+          {session ? (
+            <View style={[styles.roleBadge, { backgroundColor: colors.surfaceAlt }]}>
+              <Ionicons name={roleLook.icon as any} size={12} color={roleLook.color} />
+              <Text style={[styles.roleText, { color: roleLook.color }]}>{roleLook.label}</Text>
+            </View>
+          ) : null}
         </View>
-        {!session && (
-          <TouchableOpacity
+      </View>
+
+      {!session ? (
+        <View style={[styles.guestCard, { backgroundColor: colors.primaryLight }]}>
+          <Text style={[type.body, { color: colors.foreground, flex: 1 }]}>{t('profile.guestCta')}</Text>
+          <PressableScale
             onPress={() => {
               haptics.light();
               router.push('/auth');
             }}
             style={[styles.signInBtn, { backgroundColor: colors.primary }]}
+            accessibilityRole="button"
           >
             <Text style={styles.signInText}>{t('profile.signIn')}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+          </PressableScale>
+        </View>
+      ) : (
+        <View style={styles.stats}>
+          {stats.map((st) => (
+            <PressableScale
+              key={st.key}
+              onPress={() => {
+                haptics.light();
+                st.onPress();
+              }}
+              style={[styles.stat, { backgroundColor: colors.surfaceAlt }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${st.value} ${st.label}`}
+            >
+              <Ionicons name={st.icon as any} size={18} color={colors.primary} />
+              <Text style={[type.h2, { color: colors.foreground }]}>{st.value}</Text>
+              <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{st.label}</Text>
+            </PressableScale>
+          ))}
+        </View>
+      )}
 
       {showAdminDashboard && (
         <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.muted }]}>{t('profile.admin').toUpperCase()}</Text>
-          <TouchableOpacity
+          <PressableScale
             onPress={() => {
               haptics.medium();
               router.push('/admin');
             }}
-            activeOpacity={0.8}
-            style={[styles.adminBtn, { backgroundColor: '#7C3AED' }]}
+            style={[styles.adminBtn, { backgroundColor: colors.foreground }]}
+            accessibilityRole="button"
           >
-            <View style={styles.adminBtnInner}>
-              <Ionicons name="shield-checkmark" size={20} color="#fff" />
-              <View>
-                <Text style={styles.adminBtnTitle}>
-                  {activeRole === 'admin'
-                    ? t('profile.adminDashboard')
-                    : activeRole === 'restaurant_admin'
-                    ? t('profile.restaurantManager')
-                    : t('profile.employeePortal')}
-                </Text>
-                <Text style={styles.adminBtnSub}>
-                  {activeRole === 'admin' ? t('profile.managePlatform') : t('profile.manageRestaurantOps')}
-                </Text>
-              </View>
+            <View style={[styles.adminIcon, { backgroundColor: colors.primary }]}>
+              <Ionicons name={activeRole === 'admin' ? 'shield-checkmark' : 'storefront'} size={20} color="#fff" />
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Developer Control Panel (Only in Guest mode or if logged-in role is admin) */}
-      {showDeveloperOptions && (
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.muted }]}>{t('profile.developerOptions')}</Text>
-          <View style={[styles.developerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.developerCardHeader}>
-              <Ionicons name="code-working" size={20} color="#7C3AED" />
-              <Text style={[styles.developerCardTitle, { color: colors.foreground }]}>
-                {t('profile.localRoleSimulation')}
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyBold, { color: colors.background }]}>
+                {activeRole === 'admin'
+                  ? t('profile.adminDashboard')
+                  : activeRole === 'restaurant_admin'
+                  ? t('profile.restaurantManager')
+                  : t('profile.employeePortal')}
+              </Text>
+              <Text style={[type.small, { color: colors.background, opacity: 0.7 }]}>
+                {activeRole === 'admin' ? t('profile.managePlatform') : t('profile.manageRestaurantOps')}
               </Text>
             </View>
-            <Text style={[styles.developerCardSub, { color: colors.muted }]}>
-              {t('profile.localRoleSimulationDesc')}
-            </Text>
-            
-            <View style={[styles.devDivider, { backgroundColor: colors.border }]} />
-
-            <TouchableOpacity 
-              onPress={handleSelectSimulatedRole}
-              style={styles.devRow}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.devRowLabel, { color: colors.foreground }]}>
-                  {t('profile.simulatedRole')}
-                </Text>
-                <Text style={[styles.devRowSub, { color: colors.muted }]}>
-                  {t('profile.simulatedRoleDesc')}
-                </Text>
-              </View>
-              <View style={styles.devRowValueContainer}>
-                <Text style={[styles.devRowValue, { color: '#7C3AED' }]}>
-                  {simulatedRole === 'admin' ? t('profile.superAdmin') : simulatedRole === 'restaurant_admin' ? t('profile.restaurantAdmin') : simulatedRole === 'employee' ? t('profile.employee') : t('profile.client')}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={colors.muted} />
-              </View>
-            </TouchableOpacity>
-
-            {(simulatedRole === 'restaurant_admin' || simulatedRole === 'employee') && (
-              <>
-                <View style={[styles.devDivider, { backgroundColor: colors.border }]} />
-                <TouchableOpacity 
-                  onPress={handleSelectSimulatedRestaurant}
-                  style={styles.devRow}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.devRowLabel, { color: colors.foreground }]}>
-                      {t('profile.simulatedRestaurant')}
-                    </Text>
-                    <Text style={[styles.devRowSub, { color: colors.muted }]}>
-                      {t('profile.simulatedRestaurantDesc')}
-                    </Text>
-                  </View>
-                  <View style={styles.devRowValueContainer}>
-                    <Text style={[styles.devRowValue, { color: '#7C3AED' }]} numberOfLines={1}>
-                      {restaurants.find(r => r.id === simulatedRestaurantId)?.name || `ID: ${simulatedRestaurantId}`}
-                    </Text>
-                    <Ionicons name="chevron-down" size={16} color={colors.muted} />
-                  </View>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.background} />
+          </PressableScale>
         </View>
       )}
 
-      <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>{t('profile.account')}</Text>
-        <MenuItem icon="person-outline" label={t('profile.editProfile')} onPress={() => { haptics.medium(); requireAuth(() => router.push('/profile/edit')); }} />
-        <MenuItem icon="location-outline" label={t('profile.savedAddresses')} onPress={() => { haptics.medium(); requireAuth(() => router.push('/profile/addresses')); }} />
-        <MenuItem icon="card-outline" label={t('profile.paymentMethods')} onPress={() => { haptics.medium(); requireAuth(() => router.push('/profile/payment')); }} />
-      </View>
+      {/* Developer options (development builds only) */}
+      {showDeveloperOptions && (
+        <Group title={t('profile.developerOptions')}>
+          <View style={styles.devIntro}>
+            <Ionicons name="code-slash" size={18} color={colors.info} />
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyBold, { color: colors.foreground }]}>{t('profile.localRoleSimulation')}</Text>
+              <Text style={[type.caption, { color: colors.mutedForeground }]}>{t('profile.localRoleSimulationDesc')}</Text>
+            </View>
+          </View>
+          <MenuItem
+            icon="people-outline"
+            label={t('profile.simulatedRole')}
+            value={simulatedRole === 'admin' ? t('profile.superAdmin') : simulatedRole === 'restaurant_admin' ? t('profile.restaurantAdmin') : simulatedRole === 'employee' ? t('profile.employee') : t('profile.client')}
+            onPress={handleSelectSimulatedRole}
+            last={!(simulatedRole === 'restaurant_admin' || simulatedRole === 'employee')}
+          />
+          {(simulatedRole === 'restaurant_admin' || simulatedRole === 'employee') && (
+            <MenuItem
+              icon="storefront-outline"
+              label={t('profile.simulatedRestaurant')}
+              value={restaurants.find((r) => r.id === simulatedRestaurantId)?.name || `ID: ${simulatedRestaurantId}`}
+              onPress={handleSelectSimulatedRestaurant}
+              last
+            />
+          )}
+        </Group>
+      )}
 
-      <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>{t('profile.preferences')}</Text>
-        <MenuItem icon="notifications-outline" label={t('profile.notifications')} onPress={() => { haptics.medium(); router.push('/notifications'); }} />
-        <MenuItem 
-          icon="language-outline" 
-          label={t('profile.language')} 
-          value={language === 'en' ? 'English' : 'Shqip'} 
-          onPress={handleLanguagePress} 
-        />
-        <MenuItem 
-          icon="color-palette-outline" 
-          label={t('profile.theme')} 
-          value={theme === 'system' ? t('profile.system') : theme === 'dark' ? t('profile.dark') : t('profile.light')} 
-          onPress={handleThemePress} 
-        />
-      </View>
+      <Group title={t('profile.account')}>
+        <MenuItem icon="person-outline" label={t('profile.editProfile')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/edit')); }} />
+        <MenuItem icon="location-outline" label={t('profile.savedAddresses')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/addresses')); }} />
+        <MenuItem icon="card-outline" label={t('profile.paymentMethods')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/payment')); }} last />
+      </Group>
 
-      <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>{t('profile.support')}</Text>
-        <MenuItem icon="help-circle-outline" label={t('profile.helpCenter')} onPress={() => { haptics.medium(); router.push('/profile/help'); }} />
-        <MenuItem icon="star-outline" label={t('profile.rateApp')} onPress={() => {
-          haptics.medium();
-          Alert.alert(t('profile.rateAppThanks'), t('profile.rateAppMessage'));
-        }} />
-        <MenuItem icon="document-text-outline" label={t('profile.termsPrivacy')} onPress={() => { haptics.medium(); router.push('/profile/legal'); }} />
-      </View>
+      <Group title={t('profile.preferences')}>
+        <MenuItem icon="notifications-outline" label={t('profile.notifications')} onPress={() => { haptics.light(); router.push('/notifications'); }} />
+        <MenuItem icon="language-outline" label={t('profile.language')} value={language === 'en' ? 'English' : 'Shqip'} onPress={handleLanguagePress} />
+        <MenuItem
+          icon="contrast-outline"
+          label={t('profile.theme')}
+          value={theme === 'system' ? t('profile.system') : theme === 'dark' ? t('profile.dark') : t('profile.light')}
+          onPress={handleThemePress}
+          last
+        />
+      </Group>
+
+      <Group title={t('profile.support')}>
+        <MenuItem icon="help-circle-outline" label={t('profile.helpCenter')} onPress={() => { haptics.light(); router.push('/profile/help'); }} />
+        <MenuItem
+          icon="star-outline"
+          label={t('profile.rateApp')}
+          onPress={() => {
+            haptics.light();
+            Alert.alert(t('profile.rateAppThanks'), t('profile.rateAppMessage'));
+          }}
+        />
+        <MenuItem icon="document-text-outline" label={t('profile.termsPrivacy')} onPress={() => { haptics.light(); router.push('/profile/legal'); }} last />
+      </Group>
 
       {session && (
-        <View style={[styles.section, { marginTop: 8 }]}>
-          <MenuItem icon="log-out-outline" label={t('profile.signOut')} onPress={handleSignOut} danger />
-        </View>
+        <Group>
+          <MenuItem icon="log-out-outline" label={t('profile.signOut')} onPress={handleSignOut} danger last />
+        </Group>
       )}
 
-      <Text style={[styles.version, { color: colors.muted }]}>{t('profile.version')}</Text>
+      <Text style={[type.caption, styles.version, { color: colors.muted }]}>{t('profile.version')}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 16 },
-  title: { fontSize: 28, fontFamily: 'Nunito_800ExtraBold' },
-  avatarSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    padding: 20,
-    marginBottom: 24,
-  },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarImage: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-  },
-  avatarText: { color: '#fff', fontSize: 28, fontFamily: 'Nunito_800ExtraBold' },
-  userInfo: { flex: 1 },
-  userName: { fontSize: 18, fontFamily: 'Nunito_700Bold', marginBottom: 2 },
-  userEmail: { fontSize: 13, fontFamily: 'Nunito_400Regular', marginBottom: 6 },
-  roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-  },
-  roleText: { fontSize: 11, fontFamily: 'Nunito_700Bold', textTransform: 'uppercase', letterSpacing: 0.5 },
-  signInBtn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
-  signInText: { color: '#fff', fontFamily: 'Nunito_700Bold', fontSize: 14 },
-  section: { paddingHorizontal: 20, marginBottom: 16 },
-  sectionLabel: { fontSize: 11, fontFamily: 'Nunito_700Bold', letterSpacing: 1, marginBottom: 10 },
-  adminBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 14,
-    marginBottom: 8,
-  },
-  adminBtnInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  adminBtnTitle: { color: '#fff', fontSize: 15, fontFamily: 'Nunito_700Bold' },
-  adminBtnSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontFamily: 'Nunito_400Regular' },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  menuIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { flex: 1, fontSize: 15, fontFamily: 'Nunito_600SemiBold' },
-  menuValue: { fontSize: 14, fontFamily: 'Nunito_400Regular', marginRight: 4 },
-  version: { textAlign: 'center', fontSize: 12, fontFamily: 'Nunito_400Regular', marginTop: 8, marginBottom: 8 },
-  developerCard: {
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
-  },
-  developerCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  developerCardTitle: {
-    fontSize: 16,
-    fontFamily: 'Nunito_700Bold',
-  },
-  developerCardSub: {
-    fontSize: 12,
-    fontFamily: 'Nunito_400Regular',
-    lineHeight: 16,
-  },
-  devDivider: {
-    height: 1,
-    marginVertical: 8,
-  },
-  devRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  devRowLabel: {
-    fontSize: 14,
-    fontFamily: 'Nunito_600SemiBold',
-  },
-  devRowSub: {
-    fontSize: 11,
-    fontFamily: 'Nunito_400Regular',
-    marginTop: 1,
-  },
-  devRowValueContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  devRowValue: {
-    fontSize: 13,
-    fontFamily: 'Nunito_700Bold',
-  },
+  header: { paddingHorizontal: space.md, paddingBottom: space.sm },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm },
+  avatar: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontSize: 30, fontFamily: font.extrabold },
+  roleBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, marginTop: 4 },
+  roleText: { fontSize: 11, fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 0.4 },
+  guestCard: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.md, marginTop: space.sm, padding: space.md, borderRadius: radius.lg },
+  signInBtn: { paddingHorizontal: space.lg, height: 44, borderRadius: radius.pill, justifyContent: 'center' },
+  signInText: { color: '#fff', fontFamily: font.bold, fontSize: 15 },
+  stats: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md, marginTop: space.sm },
+  stat: { flex: 1, alignItems: 'flex-start', gap: 2, padding: space.sm, borderRadius: radius.lg },
+  section: { paddingHorizontal: space.md, marginTop: space.lg },
+  groupTitle: { marginBottom: space.xs, marginLeft: 4 },
+  group: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  adminBtn: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg },
+  adminIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.sm },
+  menuIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  menuBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: 14, paddingRight: space.sm },
+  devIntro: { flexDirection: 'row', gap: space.sm, padding: space.sm, alignItems: 'flex-start' },
+  version: { textAlign: 'center', marginTop: space.lg },
 });

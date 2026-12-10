@@ -19,6 +19,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
 import { goBack } from '@/lib/navigation';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 export default function EditProfileScreen() {
   const colors = useColors();
@@ -86,19 +87,7 @@ export default function EditProfileScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity
-          onPress={() => {
-            haptics.light();
-            goBack('/profile');
-          }}
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('editProfile.title')}</Text>
-        <View style={{ width: 28 }} />
-      </View>
+      <ScreenHeader title={t('editProfile.title')} fallback="/profile" />
 
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
         <View style={styles.formGroup}>
@@ -201,10 +190,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backBtn: { padding: 4 },
-  title: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
+  title: { fontSize: 20, fontFamily: 'App-ExtraBold' },
   formGroup: { gap: 6 },
-  formLabel: { fontSize: 11, fontFamily: 'Nunito_700Bold', textTransform: 'uppercase', letterSpacing: 0.5 },
-  hint: { fontSize: 11, fontFamily: 'Nunito_400Regular', marginTop: 4 },
+  formLabel: { fontSize: 11, fontFamily: 'App-Bold', textTransform: 'uppercase', letterSpacing: 0.5 },
+  hint: { fontSize: 11, fontFamily: 'App-Regular', marginTop: 4 },
   inputWrapper: {
     flexDirection: 'row',
     gap: 12,
@@ -213,11 +202,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  input: { flex: 1, fontSize: 14, fontFamily: 'Nunito_400Regular' },
+  input: { flex: 1, fontSize: 14, fontFamily: 'App-Regular' },
   saveBtn: {
     alignItems: 'center',
     paddingVertical: 16,
     borderRadius: 14,
   },
-  saveBtnText: { color: '#fff', fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },
+  saveBtnText: { color: '#fff', fontSize: 16, fontFamily: 'App-ExtraBold' },
 });

@@ -204,6 +204,6 @@ const styles = StyleSheet.create({
   addressText: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'Nunito_600SemiBold',
+    fontFamily: 'App-SemiBold',
   },
 });

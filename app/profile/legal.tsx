@@ -6,6 +6,7 @@ import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 export default function LegalScreen() {
   const colors = useColors();
@@ -20,13 +21,7 @@ export default function LegalScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => { haptics.light(); goBack('/profile'); }} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('legal.title')}</Text>
-        <View style={{ width: 28 }} />
-      </View>
+      <ScreenHeader title={t('legal.title')} fallback="/profile" />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={[styles.updated, { color: colors.muted }]}>{t('legal.lastUpdated')}</Text>
@@ -52,10 +47,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backBtn: { padding: 4 },
-  title: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
+  title: { fontSize: 20, fontFamily: 'App-ExtraBold' },
   content: { padding: 20, gap: 16, paddingBottom: 40 },
-  updated: { fontSize: 12, fontFamily: 'Nunito_400Regular', marginBottom: 4 },
+  updated: { fontSize: 12, fontFamily: 'App-Regular', marginBottom: 4 },
   section: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10 },
-  sectionTitle: { fontSize: 16, fontFamily: 'Nunito_800ExtraBold' },
-  sectionBody: { fontSize: 13, fontFamily: 'Nunito_400Regular', lineHeight: 20 },
+  sectionTitle: { fontSize: 16, fontFamily: 'App-ExtraBold' },
+  sectionBody: { fontSize: 13, fontFamily: 'App-Regular', lineHeight: 20 },
 });

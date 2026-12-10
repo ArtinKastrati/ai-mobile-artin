@@ -18,7 +18,8 @@ const PreferencesContext = createContext<PreferencesContextType | undefined>(und
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>('en');
-  const [theme, setThemeState] = useState<Theme>('system');
+  // Light is FoodRush's main look; users can pick Dark or System in Profile.
+  const [theme, setThemeState] = useState<Theme>('light');
 
   useEffect(() => {
     const loadPreferences = async () => {

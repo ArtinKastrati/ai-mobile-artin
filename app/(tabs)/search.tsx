@@ -1,13 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  ScrollView,
-  TouchableOpacity,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,6 +12,9 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
 import { search, normalize, NO_FILTERS, SearchFilters } from '@/lib/search';
+import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 
 const CATEGORY_KEYS = [
   'burger', 'pizza', 'chicken', 'kebab', 'pasta', 'traditional', 'sushi', 'salad', 'dessert', 'coffee',
@@ -38,7 +33,10 @@ export default function SearchScreen() {
   const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS);
   const [recent, setRecent] = useState<string[]>([]);
   const [isFocused, setIsFocused] = useState(false);
-  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const topPadding = Platform.OS === 'web' ? 20 : insets.top + 8;
+  const { width: windowWidth } = useWindowDimensions();
+  const screenWidth = Platform.OS === 'web' ? Math.min(windowWidth, 480) : windowWidth;
+  const tileWidth = (screenWidth - space.md * 2 - space.sm) / 2;
 
   const categoryLabel = useCallback((id: string) => t(('home.categories.' + id) as any), [t]);
 
@@ -94,44 +92,31 @@ export default function SearchScreen() {
     setFilters(NO_FILTERS);
   };
 
+  // Photo for each category tile: a restaurant from that category
+  const categoryImage = (key: string) => restaurants.find((r) => r.categories.includes(key))?.imageUrl;
+
   // ── Pieces ────────────────────────────────────────────────────────────────
-  const chip = (label: string, active: boolean, onPress: () => void, icon?: keyof typeof Ionicons.glyphMap) => (
-    <TouchableOpacity
+  const chip = (label: string, active: boolean, onPress: () => void, icon?: keyof typeof Ionicons.glyphMap, removable?: boolean) => (
+    <Pressable
       key={label}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={[
-        styles.filterChip,
-        active
-          ? { backgroundColor: colors.primary, borderColor: colors.primary }
-          : { backgroundColor: colors.background, borderColor: colors.border },
-      ]}
+      style={[styles.chip, { backgroundColor: active ? colors.foreground : colors.surfaceAlt }]}
     >
-      {icon ? <Ionicons name={icon} size={14} color={active ? '#fff' : colors.mutedForeground} /> : null}
-      <Text style={[styles.filterChipText, { color: active ? '#fff' : colors.foreground }]}>{label}</Text>
-      {active && category && label === categoryLabel(category) ? (
-        <Ionicons name="close" size={14} color="#fff" />
-      ) : null}
-    </TouchableOpacity>
+      {icon ? <Ionicons name={icon} size={14} color={active ? colors.background : colors.foreground} /> : null}
+      <Text style={[type.smallBold, { color: active ? colors.background : colors.foreground }]}>{label}</Text>
+      {removable ? <Ionicons name="close" size={14} color={colors.background} /> : null}
+    </Pressable>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: colors.card }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('search.title')}</Text>
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: colors.background,
-              borderColor: isFocused ? colors.primary : colors.border,
-              borderWidth: 1.5,
-            },
-          ]}
-        >
-          <Ionicons name="search" size={18} color={isFocused ? colors.primary : colors.muted} />
+      <View style={[styles.header, { paddingTop: topPadding }]}>
+        <Text style={[type.display, { color: colors.foreground, marginBottom: space.sm }]}>{t('search.title')}</Text>
+        <View style={[styles.searchBar, { backgroundColor: colors.surfaceAlt, borderColor: isFocused ? colors.primary : 'transparent' }]}>
+          <Ionicons name="search" size={19} color={colors.foreground} />
           <TextInput
             style={[styles.input, { color: colors.foreground }]}
             placeholder={t('search.placeholderFull')}
@@ -146,15 +131,14 @@ export default function SearchScreen() {
             accessibilityLabel={t('search.title')}
           />
           {query.length > 0 && (
-            <TouchableOpacity onPress={() => { haptics.light(); setQuery(''); }} accessibilityLabel={t('search.clear')}>
-              <Ionicons name="close-circle" size={18} color={colors.muted} />
-            </TouchableOpacity>
+            <Pressable onPress={() => { haptics.light(); setQuery(''); }} accessibilityLabel={t('search.clear')} hitSlop={8}>
+              <Ionicons name="close-circle" size={19} color={colors.muted} />
+            </Pressable>
           )}
         </View>
 
-        {/* Filters (and the selected category) */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {category ? chip(categoryLabel(category), true, () => { haptics.light(); setCategory(null); }, 'pricetag') : null}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {category ? chip(categoryLabel(category), true, () => { haptics.light(); setCategory(null); }, undefined, true) : null}
           {chip(t('search.filterFreeDelivery'), filters.freeDelivery, () => toggleFilter('freeDelivery'), 'bicycle')}
           {chip(t('search.filterFast'), filters.fast, () => toggleFilter('fast'), 'flash')}
           {chip(t('search.filterTopRated'), filters.topRated, () => toggleFilter('topRated'), 'star')}
@@ -162,63 +146,72 @@ export default function SearchScreen() {
       </View>
 
       {!isSearching ? (
-        /* Start screen: recent searches + categories */
-        <ScrollView contentContainerStyle={styles.start} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.start} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {recent.length > 0 && (
-            <View style={styles.section}>
-              <View style={styles.sectionTitleRow}>
-                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('search.recent')}</Text>
-                <TouchableOpacity onPress={clearRecent}>
-                  <Text style={[styles.clearText, { color: colors.primary }]}>{t('search.clearRecent')}</Text>
-                </TouchableOpacity>
+            <View>
+              <View style={styles.titleRow}>
+                <Text style={[type.h2, { color: colors.foreground }]}>{t('search.recent')}</Text>
+                <Pressable onPress={clearRecent} hitSlop={8}>
+                  <Text style={[type.smallBold, { color: colors.primary }]}>{t('search.clearRecent')}</Text>
+                </Pressable>
               </View>
-              {recent.map((r) => (
-                <TouchableOpacity
-                  key={r}
-                  onPress={() => { haptics.light(); setQuery(r); }}
-                  style={[styles.recentRow, { borderBottomColor: colors.border }]}
-                >
-                  <Ionicons name="time-outline" size={18} color={colors.muted} />
-                  <Text style={[styles.recentText, { color: colors.foreground }]} numberOfLines={1}>{r}</Text>
-                  <Ionicons name="arrow-up-outline" size={16} color={colors.muted} style={styles.recentArrow} />
-                </TouchableOpacity>
-              ))}
+              <View style={styles.recentWrap}>
+                {recent.map((r) => (
+                  <Pressable
+                    key={r}
+                    onPress={() => { haptics.light(); setQuery(r); }}
+                    style={[styles.recentChip, { borderColor: colors.border }]}
+                  >
+                    <Ionicons name="time-outline" size={15} color={colors.mutedForeground} />
+                    <Text style={[type.small, { color: colors.foreground }]} numberOfLines={1}>{r}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           )}
 
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('search.categories')}</Text>
-            <View style={styles.trendingTags}>
-              {CATEGORY_KEYS.map((key) => (
-                <TouchableOpacity
-                  key={key}
-                  onPress={() => { haptics.light(); setCategory(key); }}
-                  style={[styles.tag, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
-                >
-                  <Text style={[styles.tagText, { color: colors.primary }]}>{categoryLabel(key)}</Text>
-                </TouchableOpacity>
-              ))}
+          <View>
+            <Text style={[type.h2, { color: colors.foreground, marginBottom: space.sm }]}>{t('search.categories')}</Text>
+            <View style={styles.grid}>
+              {CATEGORY_KEYS.map((key) => {
+                const img = categoryImage(key);
+                return (
+                  <PressableScale
+                    key={key}
+                    scaleTo={0.96}
+                    onPress={() => { haptics.light(); setCategory(key); }}
+                    style={[styles.tile, { width: tileWidth, backgroundColor: colors.surfaceAlt }]}
+                    accessibilityLabel={categoryLabel(key)}
+                  >
+                    {img ? <Image source={{ uri: sizedImage(img, 200) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+                    <LinearGradient colors={['transparent', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFill} />
+                    <Text style={styles.tileText} numberOfLines={1}>{categoryLabel(key)}</Text>
+                  </PressableScale>
+                );
+              })}
             </View>
           </View>
         </ScrollView>
       ) : !hasResults ? (
         <View style={styles.empty}>
-          <Ionicons name="search-outline" size={44} color={colors.muted} />
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('search.noResults')}</Text>
-          <Text style={[styles.emptyText, { color: colors.muted }]}>
+          <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
+            <Ionicons name="search-outline" size={30} color={colors.muted} />
+          </View>
+          <Text style={[type.h2, { color: colors.foreground }]}>{t('search.noResults')}</Text>
+          <Text style={[type.body, { color: colors.mutedForeground, textAlign: 'center' }]}>
             {activeFilterCount > 0 || category ? t('search.tryFewerFilters') : t('search.trySearchingElse')}
           </Text>
           {(activeFilterCount > 0 || category) && (
-            <TouchableOpacity onPress={resetAll} style={[styles.resetBtn, { borderColor: colors.primary }]}>
-              <Text style={[styles.resetText, { color: colors.primary }]}>{t('search.resetFilters')}</Text>
-            </TouchableOpacity>
+            <PressableScale onPress={resetAll} style={[styles.resetBtn, { backgroundColor: colors.foreground }]} accessibilityRole="button">
+              <Text style={[type.bodyBold, { color: colors.background }]}>{t('search.resetFilters')}</Text>
+            </PressableScale>
           )}
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {results.restaurants.length > 0 && (
             <>
-              <Text style={[styles.sectionHeader, { color: colors.mutedForeground }]}>
+              <Text style={[type.label, styles.resultsLabel, { color: colors.mutedForeground }]}>
                 {t('search.restaurantsHeader')} · {results.restaurants.length}
               </Text>
               {results.restaurants.map((r) => (
@@ -228,28 +221,28 @@ export default function SearchScreen() {
           )}
           {results.dishes.length > 0 && (
             <>
-              <Text style={[styles.sectionHeader, { color: colors.mutedForeground, marginTop: results.restaurants.length > 0 ? 16 : 0 }]}>
+              <Text style={[type.label, styles.resultsLabel, { color: colors.mutedForeground }]}>
                 {t('search.dishesHeader')} · {results.dishes.length}
               </Text>
-              {results.dishes.slice(0, MAX_DISHES).map((dish) => {
+              {results.dishes.slice(0, MAX_DISHES).map((dish, i, arr) => {
                 const rest = restaurants.find((r) => r.id === dish.restaurantId);
                 return (
-                  <TouchableOpacity
+                  <Pressable
                     key={dish.id}
                     onPress={() => openRestaurant(dish.restaurantId)}
-                    activeOpacity={0.88}
-                    style={[styles.dishCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    style={[styles.dish, i < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
                   >
-                    <Image source={{ uri: sizedImage(dish.imageUrl, 76) }} style={styles.dishImg} contentFit="cover" />
-                    <View style={styles.dishInfo}>
-                      <Text style={[styles.dishName, { color: colors.foreground }]} numberOfLines={1}>{dish.name}</Text>
-                      <Text style={[styles.dishRest, { color: colors.muted }]} numberOfLines={1}>
-                        {rest?.name ?? ''}{rest ? ` · ${rest.deliveryTime}` : ''}
-                      </Text>
-                      <Text style={[styles.dishDesc, { color: colors.mutedForeground }]} numberOfLines={1}>{dish.description}</Text>
+                    <View style={[styles.dishImg, { backgroundColor: colors.surfaceAlt }]}>
+                      <Image source={{ uri: sizedImage(dish.imageUrl, 64) }} style={StyleSheet.absoluteFill} contentFit="cover" />
                     </View>
-                    <Text style={[styles.dishPrice, { color: colors.primary }]}>€{dish.price.toFixed(2)}</Text>
-                  </TouchableOpacity>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={1}>{dish.name}</Text>
+                      <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        {rest?.name ?? ''}{rest ? `  ·  ${rest.deliveryTime}` : ''}
+                      </Text>
+                    </View>
+                    <Text style={[type.bodyBold, { color: colors.foreground }]}>€{dish.price.toFixed(2)}</Text>
+                  </Pressable>
                 );
               })}
             </>
@@ -262,70 +255,23 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 12 },
-  title: { fontSize: 28, fontFamily: 'Nunito_800ExtraBold', marginBottom: 14 },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  input: { flex: 1, fontSize: 15, fontFamily: 'Nunito_400Regular' },
-  filterRow: { gap: 8, paddingTop: 12 },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  filterChipText: { fontSize: 13, fontFamily: 'Nunito_600SemiBold' },
-  start: { padding: 20, paddingBottom: 100, gap: 24 },
-  section: { gap: 4 },
-  sectionTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 18, fontFamily: 'Nunito_800ExtraBold', marginBottom: 10 },
-  clearText: { fontSize: 13, fontFamily: 'Nunito_700Bold', marginBottom: 10 },
-  recentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  recentText: { flex: 1, fontSize: 15, fontFamily: 'Nunito_600SemiBold' },
-  recentArrow: { transform: [{ rotate: '-45deg' }] },
-  list: { padding: 16, paddingBottom: 100 },
-  trendingTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tag: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 24, borderWidth: 1 },
-  tagText: { fontSize: 14, fontFamily: 'Nunito_700Bold' },
-  sectionHeader: {
-    fontSize: 11,
-    fontFamily: 'Nunito_700Bold',
-    letterSpacing: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  empty: { alignItems: 'center', paddingTop: 60, gap: 10, paddingHorizontal: 32 },
-  emptyTitle: { fontSize: 20, fontFamily: 'Nunito_800ExtraBold' },
-  emptyText: { fontSize: 14, fontFamily: 'Nunito_400Regular', textAlign: 'center' },
-  resetBtn: { marginTop: 8, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, borderWidth: 1.5 },
-  resetText: { fontSize: 14, fontFamily: 'Nunito_700Bold' },
-  dishCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 10,
-    overflow: 'hidden',
-  },
-  dishImg: { width: 76, height: 76 },
-  dishInfo: { flex: 1, paddingHorizontal: 12, gap: 2 },
-  dishName: { fontSize: 15, fontFamily: 'Nunito_700Bold' },
-  dishRest: { fontSize: 12, fontFamily: 'Nunito_600SemiBold' },
-  dishDesc: { fontSize: 12, fontFamily: 'Nunito_400Regular' },
-  dishPrice: { fontSize: 15, fontFamily: 'Nunito_800ExtraBold', paddingRight: 14 },
+  header: { paddingHorizontal: space.md, paddingBottom: space.xs },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.pill, paddingHorizontal: space.md, borderWidth: 1.5 },
+  input: { flex: 1, fontSize: 15, fontFamily: font.medium, padding: 0, outlineStyle: 'none' } as any,
+  chipRow: { gap: space.xs, paddingVertical: space.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radius.pill },
+  start: { padding: space.md, paddingBottom: 100, gap: space.xl },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.sm },
+  recentWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  recentChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: radius.pill, borderWidth: 1, maxWidth: '100%' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  tile: { height: 96, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: space.sm },
+  tileText: { color: '#fff', fontSize: 16, fontFamily: font.bold },
+  list: { padding: space.md, paddingBottom: 100 },
+  resultsLabel: { marginBottom: space.sm, marginTop: space.xs },
+  dish: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  dishImg: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden' },
+  empty: { alignItems: 'center', paddingTop: 64, gap: space.xs, paddingHorizontal: space.xxl },
+  emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
+  resetBtn: { marginTop: space.sm, paddingHorizontal: space.lg, height: 46, borderRadius: radius.pill, justifyContent: 'center' },
 });

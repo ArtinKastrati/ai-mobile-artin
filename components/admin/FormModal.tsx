@@ -49,7 +49,7 @@ export function SwitchRow({ label, value, onChange, accent }: { label: string; v
   const color = accent ?? colors.primary;
   return (
     <View style={[styles.switchGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={{ color: colors.foreground, fontSize: 14, fontFamily: 'Nunito_600SemiBold' }}>{label}</Text>
+      <Text style={{ color: colors.foreground, fontSize: 14, fontFamily: 'App-SemiBold' }}>{label}</Text>
       <Switch
         value={value}
         onValueChange={onChange}

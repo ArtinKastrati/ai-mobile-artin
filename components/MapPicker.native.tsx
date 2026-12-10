@@ -33,7 +33,7 @@ function MapUnavailable() {
 
 const fallbackStyles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1 },
-  text: { flex: 1, fontSize: 13, fontFamily: 'Nunito_600SemiBold' },
+  text: { flex: 1, fontSize: 13, fontFamily: 'App-SemiBold' },
 });
 
 function NativeMapPicker({ onAddressSelected, onDragStateChange }: Props) {
@@ -192,6 +192,6 @@ const styles = StyleSheet.create({
   addressText: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'Nunito_600SemiBold',
+    fontFamily: 'App-SemiBold',
   },
 });

@@ -506,7 +506,7 @@ export default function AdminScreen() {
                   </View>
                   
                   {u.restaurant_id && (
-                    <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: colors.muted, marginTop: 4 }}>
+                    <Text style={{ fontSize: 11, fontFamily: 'App-Regular', color: colors.muted, marginTop: 4 }}>
                       {t('admin.restaurantShort')}: {restaurants.find(r => r.id === u.restaurant_id)?.name || `ID: ${u.restaurant_id}`}
                     </Text>
                   )}

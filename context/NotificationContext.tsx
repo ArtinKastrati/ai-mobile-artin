@@ -239,11 +239,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 14,
-    fontFamily: 'Nunito_700Bold',
+    fontFamily: 'App-Bold',
   },
   message: {
     fontSize: 12,
-    fontFamily: 'Nunito_400Regular',
+    fontFamily: 'App-Regular',
     lineHeight: 16,
   },
 });

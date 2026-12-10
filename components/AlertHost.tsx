@@ -169,14 +169,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontFamily: 'Nunito_700Bold',
+    fontFamily: 'App-Bold',
     textAlign: 'center',
   },
   message: {
     marginTop: 8,
     fontSize: 14.5,
     lineHeight: 21,
-    fontFamily: 'Nunito_400Regular',
+    fontFamily: 'App-Regular',
     textAlign: 'center',
   },
   row: {
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 15,
-    fontFamily: 'Nunito_700Bold',
+    fontFamily: 'App-Bold',
   },
   choiceList: {
     gap: 8,
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   },
   choiceText: {
     fontSize: 15,
-    fontFamily: 'Nunito_600SemiBold',
+    fontFamily: 'App-SemiBold',
   },
   cancelRow: {
     minHeight: 44,

@@ -1,15 +1,17 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring, withSequence, useSharedValue } from 'react-native-reanimated';
 import { useColors } from '@/hooks/useColors';
 import { useCart } from '@/context/CartContext';
 import { usePreferences } from '@/context/PreferencesContext';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, shadow } from '@/constants/theme';
 
 type Props = {
   onPress: () => void;
 };
 
+/** Floating "View basket" bar shown while the cart has items. */
 export function CartButton({ onPress }: Props) {
   const colors = useColors();
   const { itemCount, total } = useCart();
@@ -18,12 +20,9 @@ export function CartButton({ onPress }: Props) {
 
   useEffect(() => {
     if (itemCount > 0) {
-      scale.value = withSequence(
-        withSpring(1.06, { damping: 12 }),
-        withSpring(1, { damping: 12 })
-      );
+      scale.value = withSequence(withSpring(1.05, { damping: 12 }), withSpring(1, { damping: 12 }));
     }
-  }, [itemCount]);
+  }, [itemCount, scale]);
 
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -31,52 +30,42 @@ export function CartButton({ onPress }: Props) {
 
   return (
     <Animated.View style={[styles.wrapper, animStyle]}>
-      <TouchableOpacity
+      <PressableScale
         onPress={onPress}
-        activeOpacity={0.88}
-        style={[styles.button, { backgroundColor: colors.primary }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('cart.viewCart')}, ${itemCount}, €${total.toFixed(2)}`}
+        style={[styles.button, { backgroundColor: colors.primary }, shadow(colors.shadow, 3)]}
       >
-        <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
-          <Text style={styles.badgeText}>{itemCount}</Text>
+        <View style={styles.badge}>
+          <Text style={[styles.badgeText, { color: colors.primary }]}>{itemCount}</Text>
         </View>
-        <Ionicons name="bag-outline" size={22} color="#fff" />
         <Text style={styles.label}>{t('cart.viewCart')}</Text>
         <Text style={styles.price}>€{total.toFixed(2)}</Text>
-      </TouchableOpacity>
+      </PressableScale>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    bottom: Platform.OS === 'web' ? 34 : 20,
-    left: 20,
-    right: 20,
-    ...Platform.select({
-      ios: {
-        boxShadow: '0px 8px 16px rgba(255, 107, 53, 0.35)',
-      },
-      android: { elevation: 8 },
-      web: { boxShadow: '0 8px 16px rgba(255,107,53,0.35)' } as any,
-    }),
-  },
+  wrapper: { position: 'absolute', bottom: space.md, left: space.md, right: space.md },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 20,
-    gap: 10,
+    height: 56,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    gap: space.sm,
   },
   badge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    minWidth: 28,
+    height: 28,
+    paddingHorizontal: 6,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#fff',
   },
-  badgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
-  label: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '700' },
-  price: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  badgeText: { fontSize: 13, fontFamily: font.extrabold },
+  label: { flex: 1, color: '#fff', fontSize: 16, fontFamily: font.bold },
+  price: { color: '#fff', fontSize: 16, fontFamily: font.extrabold },
 });
