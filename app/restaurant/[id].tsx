@@ -20,12 +20,28 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { formatDateTime } from '@/lib/format';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
+import { useAuth } from '@/context/AuthContext';
+import { Alert } from '@/lib/alert';
 
 export default function RestaurantScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { t, language } = usePreferences();
-  const { restaurants, menuItems, favorites, toggleFavorite, reviews } = useData();
+  const { restaurants, menuItems, favorites, toggleFavorite, reviews, deleteReview } = useData();
+  const { session, role } = useAuth();
+  const canDeleteReviews = !!session && role === 'admin';
+
+  const confirmDeleteReview = (review: { id: string; userName: string }) => {
+    haptics.medium();
+    Alert.alert(
+      t('common.deleteReviewTitle'),
+      t('common.deleteReviewMessage', { name: review.userName }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.delete'), style: 'destructive', onPress: () => { deleteReview(review.id); } },
+      ]
+    );
+  };
   const { id } = useLocalSearchParams<{ id: string }>();
   const [cartVisible, setCartVisible] = useState(false);
   const [activeTab, setActiveTab] = useState<'menu' | 'reviews'>('menu');
@@ -197,6 +213,15 @@ export default function RestaurantScreen() {
                   <View style={styles.reviewRating}>
                     <Ionicons name="star" size={12} color={colors.accent} />
                     <Text style={[styles.reviewRatingText, { color: colors.foreground }]}>{review.rating}</Text>
+                    {canDeleteReviews && (
+                      <TouchableOpacity
+                        onPress={() => confirmDeleteReview(review)}
+                        style={{ marginLeft: 10, padding: 2 }}
+                        accessibilityLabel={t('common.deleteReviewTitle')}
+                      >
+                        <Ionicons name="trash-outline" size={16} color={colors.error} />
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
                 <Text style={[styles.reviewDate, { color: colors.muted }]}>{formatDateTime(review.createdAt, review.date, t, language, false)}</Text>

@@ -31,6 +31,9 @@ export function CartSheet({ visible, onClose }: Props) {
 
   const deliveryFee = restaurant?.deliveryFee ?? 0;
   const grandTotal = total + deliveryFee;
+  const minOrder = restaurant?.minOrder ?? 0;
+  const missing = Math.max(0, minOrder - total);
+  const belowMinimum = missing > 0.0001;
 
   const handleCheckout = () => {
     haptics.medium();
@@ -116,6 +119,14 @@ export function CartSheet({ visible, onClose }: Props) {
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16, backgroundColor: colors.card }]}>
+          {belowMinimum && (
+            <View style={[styles.minNotice, { backgroundColor: colors.primary + '1A' }]}>
+              <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
+              <Text style={[styles.minNoticeText, { color: colors.foreground }]}>
+                {t('cart.minOrderNotice', { min: '€' + minOrder.toFixed(2), missing: '€' + missing.toFixed(2) })}
+              </Text>
+            </View>
+          )}
           <View style={styles.totals}>
             <View style={styles.totalRow}>
               <Text style={[styles.totalLabel, { color: colors.muted }]}>{t('checkout.subtotal')}</Text>
@@ -134,7 +145,8 @@ export function CartSheet({ visible, onClose }: Props) {
           </View>
           <TouchableOpacity
             onPress={handleCheckout}
-            style={[styles.checkoutBtn, { backgroundColor: colors.primary }]}
+            disabled={belowMinimum}
+            style={[styles.checkoutBtn, { backgroundColor: colors.primary, opacity: belowMinimum ? 0.5 : 1 }]}
             activeOpacity={0.88}
           >
             <Text style={styles.checkoutText}>{t('cart.checkout', { total: '€' + grandTotal.toFixed(2) })}</Text>
@@ -181,6 +193,15 @@ const styles = StyleSheet.create({
   },
   qty: { fontSize: 14, fontWeight: '700', minWidth: 16, textAlign: 'center' },
   footer: { paddingHorizontal: 20, paddingTop: 16 },
+  minNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 14,
+  },
+  minNoticeText: { flex: 1, fontSize: 13, lineHeight: 18 },
   totals: { marginBottom: 16, gap: 8 },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between' },
   totalLabel: { fontSize: 14 },

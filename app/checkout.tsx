@@ -28,11 +28,10 @@ export default function CheckoutScreen() {
   const { t } = usePreferences();
   const { promoCode: promoParam } = useLocalSearchParams<{ promoCode?: string }>();
   const { session } = useAuth();
-  const { addresses, paymentMethods, addOrder } = useData();
+  const { addresses, addOrder } = useData();
   const { items, restaurant, total, clearCart } = useCart();
 
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const [selectedPaymentId, setSelectedPaymentId] = useState('cod'); // 'cod' or card ID
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
   const [isNoteFocused, setIsNoteFocused] = useState(false);
@@ -107,10 +106,8 @@ export default function CheckoutScreen() {
       return;
     }
 
-    const selectedPay = paymentMethods.find((pm) => pm.id === selectedPaymentId);
-    const paymentLabel = selectedPay
-      ? `${selectedPay.cardType} •••• ${selectedPay.cardNumber.slice(-4)}`
-      : t('checkout.cashOnDelivery');
+    // Cash on Delivery is the only way to pay until card payments launch.
+    const paymentLabel = t('checkout.cashOnDelivery');
 
     haptics.heavy();
     setLoading(true);
@@ -374,35 +371,21 @@ export default function CheckoutScreen() {
           ) : null}
         </View>
 
-        {/* Payment Methods Selector */}
+        {/* Payment: Cash on Delivery now, cards coming soon */}
         <View style={[styles.section, { backgroundColor: colors.card }]}>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.payment')}</Text>
-            <TouchableOpacity onPress={() => { haptics.light(); router.push('/profile/payment'); }}>
-              <Text style={[styles.manageText, { color: colors.primary }]}>
-                {paymentMethods.length > 0 ? t('common.manage') : t('payment.addNew')}
-              </Text>
-            </TouchableOpacity>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.addressScroll}>
-            {/* Cash on Delivery Option */}
-            <TouchableOpacity
-              onPress={() => {
-                haptics.light();
-                setSelectedPaymentId('cod');
-              }}
+          <View style={[styles.addressScroll, { flexDirection: 'row' }]}>
+            <View
               style={[
                 styles.checkoutPaymentCard,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: selectedPaymentId === 'cod' ? colors.primary : colors.border,
-                  borderWidth: selectedPaymentId === 'cod' ? 1.5 : 1,
-                },
+                { backgroundColor: colors.background, borderColor: colors.primary, borderWidth: 1.5 },
               ]}
             >
               <View style={styles.addressLabelRow}>
-                <Ionicons name="cash-outline" size={16} color={selectedPaymentId === 'cod' ? colors.primary : colors.muted} />
+                <Ionicons name="cash-outline" size={16} color={colors.primary} />
                 <Text style={[styles.checkoutAddressLabel, { color: colors.foreground }]}>
                   {t('checkout.codShort')}
                 </Text>
@@ -410,44 +393,26 @@ export default function CheckoutScreen() {
               <Text style={[styles.checkoutAddressDetails, { color: colors.mutedForeground }]} numberOfLines={1}>
                 {t('checkout.cashOnDelivery')}
               </Text>
-            </TouchableOpacity>
+            </View>
 
-            {/* Saved Credit Cards */}
-            {paymentMethods.map((pm) => {
-              const isSelected = selectedPaymentId === pm.id;
-              return (
-                <TouchableOpacity
-                  key={pm.id}
-                  onPress={() => {
-                    haptics.light();
-                    setSelectedPaymentId(pm.id);
-                  }}
-                  style={[
-                    styles.checkoutPaymentCard,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: isSelected ? colors.primary : colors.border,
-                      borderWidth: isSelected ? 1.5 : 1,
-                    },
-                  ]}
-                >
-                  <View style={styles.addressLabelRow}>
-                    <Ionicons
-                      name="card-outline"
-                      size={16}
-                      color={isSelected ? colors.primary : colors.muted}
-                    />
-                    <Text style={[styles.checkoutAddressLabel, { color: colors.foreground }]} numberOfLines={1}>
-                      {pm.cardType}
-                    </Text>
-                  </View>
-                  <Text style={[styles.checkoutAddressDetails, { color: colors.mutedForeground }]} numberOfLines={1}>
-                    {pm.cardNumber}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+            <TouchableOpacity
+              onPress={() => { haptics.light(); router.push('/profile/payment'); }}
+              style={[
+                styles.checkoutPaymentCard,
+                { backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, opacity: 0.6 },
+              ]}
+            >
+              <View style={styles.addressLabelRow}>
+                <Ionicons name="card-outline" size={16} color={colors.muted} />
+                <Text style={[styles.checkoutAddressLabel, { color: colors.foreground }]}>
+                  {t('payment.cardSoon')}
+                </Text>
+              </View>
+              <Text style={[styles.checkoutAddressDetails, { color: colors.primary }]} numberOfLines={1}>
+                {t('payment.soon')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Totals Summary */}

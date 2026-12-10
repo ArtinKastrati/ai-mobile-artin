@@ -31,14 +31,6 @@ export type Address = {
   notes?: string;
 };
 
-export type PaymentMethod = {
-  id: string;
-  cardholderName: string;
-  cardNumber: string;
-  expiryDate: string;
-  cardType: 'Visa' | 'Mastercard' | 'Generic';
-};
-
 export type ProfileDetails = {
   fullName: string;
   email: string;
@@ -188,7 +180,6 @@ interface DataContextType {
   orders: Order[];
   favorites: string[];
   addresses: Address[];
-  paymentMethods: PaymentMethod[];
   profileDetails: ProfileDetails;
   simulatedRole: UserRole;
   simulatedRestaurantId: string;
@@ -217,12 +208,11 @@ interface DataContextType {
   addAddress: (address: Omit<Address, 'id'>) => void;
   updateAddress: (address: Address) => void;
   deleteAddress: (id: string) => void;
-  addPaymentMethod: (card: { cardholderName: string; cardNumber: string; expiryDate: string }) => void;
-  deletePaymentMethod: (id: string) => void;
   updateProfileDetails: (profile: ProfileDetails) => void;
   setSimulatedRole: (role: UserRole) => void;
   setSimulatedRestaurantId: (id: string) => void;
   submitReview: (restaurantId: string, rating: number, comment: string) => Promise<Result>;
+  deleteReview: (id: string) => Promise<Result>;
   markOrderReviewed: (orderId: string) => Promise<Result>;
   reviews: Review[];
   resetData: () => Promise<void>;
@@ -238,7 +228,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [profileDetails, setProfileDetails] = useState<ProfileDetails>(DEFAULT_PROFILE);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -302,6 +291,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   // ── Auth state change listener ───────────────────────────────────────────────
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setLiveUserId(session?.user?.id ?? null);
       // Defer Supabase calls out of the auth callback to avoid a known deadlock.
       setTimeout(() => {
         if (event === 'SIGNED_IN' && session?.user) {
@@ -318,6 +308,41 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  // ── Live order updates (Supabase Realtime; see supabase/realtime.sql) ──────
+  // When the restaurant changes an order's status, the customer's list updates
+  // at once; the status watcher in app/_layout.tsx then shows a notification.
+  const [liveUserId, setLiveUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!liveUserId) return;
+    const channel = supabase
+      .channel(`orders-${liveUserId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${liveUserId}` },
+        (payload: any) => {
+          if (payload.eventType === 'DELETE') {
+            setOrders((prev) => prev.filter((o) => o.id !== payload.old?.id));
+            return;
+          }
+          const changed = mapDbOrder(payload.new);
+          setOrders((prev) =>
+            prev.some((o) => o.id === changed.id)
+              ? prev.map((o) => (o.id === changed.id ? { ...o, ...changed } : o))
+              : [changed, ...prev]
+          );
+        }
+      )
+      .subscribe((status, err) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('Live order updates unavailable:', err?.message ?? status);
+        }
+      });
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [liveUserId]);
 
   // ── Initial load + manual refresh ───────────────────────────────────────────
 
@@ -360,7 +385,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Device-local data (both guests and signed-in users)
-    setPaymentMethods(await readStorage<PaymentMethod[]>('app_payment_methods', []));
+    // Card payments are not live yet: drop cards saved by older versions.
+    AsyncStorage.removeItem('app_payment_methods').catch(() => {});
     setProfileDetails(await readStorage<ProfileDetails>('app_profile_details', DEFAULT_PROFILE));
 
     // Developer simulation state
@@ -540,6 +566,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   }, []);
 
+  // Admins only (enforced by the "Admins delete reviews" policy). The database
+  // recalculates the restaurant's rating; read the new values back.
+  const deleteReview = useCallback(async (id: string): Promise<Result> => {
+    const target = reviews.find((r) => r.id === id);
+    const { data, error } = await supabase.from('reviews').delete().eq('id', id).select('id');
+    if (error) return report(error);
+    if (!data || data.length === 0) return report({ message: 'This review could not be deleted.' });
+
+    setReviews((prev) => prev.filter((r) => r.id !== id));
+    if (target) {
+      const { data: rest } = await supabase
+        .from('restaurants')
+        .select('rating, review_count')
+        .eq('id', target.restaurantId)
+        .maybeSingle();
+      if (rest) {
+        setRestaurants((prev) =>
+          prev.map((r) => (r.id === target.restaurantId ? { ...r, rating: rest.rating, reviewCount: rest.review_count } : r))
+        );
+      }
+    }
+    return { error: null };
+  }, [reviews]);
+
   const markOrderReviewed = useCallback(async (orderId: string) => {
     const { error } = await supabase.from('orders').update({ reviewed: true }).eq('id', orderId);
     if (!error) {
@@ -624,35 +674,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     report(error);
   };
 
-  // ── Payment methods (device-local only; only the last 4 digits are kept) ───
-
-  const addPaymentMethod = (card: { cardholderName: string; cardNumber: string; expiryDate: string }) => {
-    const cleanNum = card.cardNumber.replace(/\s/g, '');
-    const last4 = cleanNum.slice(-4);
-    const cardType = cleanNum.startsWith('4')
-      ? 'Visa'
-      : cleanNum.startsWith('5')
-      ? 'Mastercard'
-      : 'Generic';
-
-    const newCard: PaymentMethod = {
-      id: 'pm_' + Date.now(),
-      cardholderName: card.cardholderName,
-      cardNumber: `•••• •••• •••• ${last4}`,
-      expiryDate: card.expiryDate,
-      cardType,
-    };
-    const updated = [...paymentMethods, newCard];
-    setPaymentMethods(updated);
-    saveToStorage('app_payment_methods', updated);
-  };
-
-  const deletePaymentMethod = (id: string) => {
-    const updated = paymentMethods.filter((pm) => pm.id !== id);
-    setPaymentMethods(updated);
-    saveToStorage('app_payment_methods', updated);
-  };
-
   // ── Profile ─────────────────────────────────────────────────────────────────
 
   const updateProfileDetails = (profile: ProfileDetails) => {
@@ -696,7 +717,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       orders,
       favorites,
       addresses,
-      paymentMethods,
       profileDetails,
       simulatedRole,
       simulatedRestaurantId,
@@ -715,12 +735,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       addAddress,
       updateAddress,
       deleteAddress,
-      addPaymentMethod,
-      deletePaymentMethod,
       updateProfileDetails,
       setSimulatedRole,
       setSimulatedRestaurantId,
       submitReview,
+      deleteReview,
       markOrderReviewed,
       reviews,
       resetData,

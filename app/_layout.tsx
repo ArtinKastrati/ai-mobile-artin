@@ -56,27 +56,21 @@ function AppContent() {
       const prev = prevOrdersRef.current.find((o) => o.id === order.id);
       if (prev && prev.status !== order.status) {
         haptics.notificationWarning();
-        let title = 'Order Update';
-        let message = `Your order status is now: ${order.status}`;
-        if (order.status === 'preparing') {
-          title = '🍳 Cooking Food';
-          message = 'The restaurant is now preparing your delicious meal!';
-        } else if (order.status === 'on_the_way') {
-          title = '🚴 Rider Dispatched';
-          message = 'Your rider is delivering your order. Track it in real-time!';
-        } else if (order.status === 'delivered') {
-          title = '✅ Order Delivered';
-          message = 'Enjoy your meal! Rate your experience to help us improve.';
-        } else if (order.status === 'cancelled') {
-          title = '❌ Order Cancelled';
-          message = 'Your order has been cancelled.';
-        }
+        const keys: Record<string, string> = {
+          preparing: 'preparing',
+          on_the_way: 'onTheWay',
+          delivered: 'delivered',
+          cancelled: 'cancelled',
+        };
+        const key = keys[order.status] ?? 'generic';
+        const title = t(`orderUpdates.${key}Title`);
+        const message = t(`orderUpdates.${key}Message`);
         showNotification(title, message);
       }
     });
 
     prevOrdersRef.current = orders;
-  }, [orders, showNotification]);
+  }, [orders, showNotification, t]);
 
   return (
     <KeyboardProvider>

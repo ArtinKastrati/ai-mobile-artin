@@ -263,6 +263,9 @@ export default function OrderTrackingScreen() {
             <Text style={[styles.mapTitle, { color: colors.foreground }]}>
               📍 {t('orders.liveTrackingMap')}
             </Text>
+            <Text style={{ color: colors.muted, fontSize: 12, fontFamily: 'Nunito_400Regular', marginTop: -4, marginBottom: 10 }}>
+              {t('orders.trackingNote')}
+            </Text>
             
             <View style={[styles.mapCanvas, { backgroundColor: colors.background, borderColor: colors.border }]}>
               {/* Dotted delivery route */}

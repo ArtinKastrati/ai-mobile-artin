@@ -256,6 +256,8 @@ Run the whole of [`supabase/security-fix.sql`](supabase/security-fix.sql) in the
 
 It is safe to run again, and it also fixes a database created with an older version of this README.
 
+Then run [`supabase/realtime.sql`](supabase/realtime.sql). It turns on live updates for orders, so customers see status changes (Preparing, On the way, Delivered…) and get a notification without reloading. Customers only receive their own orders.
+
 #### 9. Seed data
 
 Run [`supabase/seed.sql`](supabase/seed.sql) in the SQL Editor to add the restaurants, menu items and sample reviews. After changing `data/mockData.ts`, regenerate it with `node supabase/generate-seed.js`.
