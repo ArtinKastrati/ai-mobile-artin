@@ -93,6 +93,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Signing in ends guest mode, so a guest who later signs in isn't still
+  // treated as a guest (Orders page asking to sign in, order page redirecting).
+  useEffect(() => {
+    if (session && isGuestMode) setGuestMode(false);
+  }, [session, isGuestMode]);
+
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error: error?.message ?? null };
@@ -128,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profile,
       role: profile?.role ?? null,
       loading,
-      isGuestMode,
+      isGuestMode: isGuestMode && !session,
       setGuestMode,
       signIn,
       signUp,
