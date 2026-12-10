@@ -17,13 +17,14 @@ import { FoodItemCard } from '@/components/FoodItemCard';
 import { CartButton } from '@/components/CartButton';
 import { CartSheet } from '@/components/CartSheet';
 import { usePreferences } from '@/context/PreferencesContext';
+import { formatDateTime } from '@/lib/format';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
 
 export default function RestaurantScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const { restaurants, menuItems, favorites, toggleFavorite, reviews } = useData();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [cartVisible, setCartVisible] = useState(false);
@@ -198,7 +199,7 @@ export default function RestaurantScreen() {
                     <Text style={[styles.reviewRatingText, { color: colors.foreground }]}>{review.rating}</Text>
                   </View>
                 </View>
-                <Text style={[styles.reviewDate, { color: colors.muted }]}>{review.date}</Text>
+                <Text style={[styles.reviewDate, { color: colors.muted }]}>{formatDateTime(review.createdAt, review.date, t, language, false)}</Text>
                 {review.comment ? (
                   <Text style={[styles.reviewComment, { color: colors.foreground }]}>{review.comment}</Text>
                 ) : null}

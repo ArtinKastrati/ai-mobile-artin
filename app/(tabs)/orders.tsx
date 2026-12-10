@@ -7,6 +7,7 @@ import { sizedImage } from '@/lib/image';
 import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
+import { formatDateTime } from '@/lib/format';
 import { useData, Order } from '@/context/DataContext';
 import { useCart } from '@/context/CartContext';
 import { haptics } from '@/lib/haptics';
@@ -28,7 +29,7 @@ type CardProps = {
 
 function OrderCard({ order, onReviewPress }: CardProps) {
   const colors = useColors();
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const { restaurants, menuItems } = useData();
   const { reorderItems } = useCart();
   const restaurant = restaurants.find((r) => r.id === order.restaurantId);
@@ -86,7 +87,7 @@ function OrderCard({ order, onReviewPress }: CardProps) {
           <Text style={[styles.restName, { color: colors.foreground }]}>
             {restaurant?.name || t('restaurant.notFound')}
           </Text>
-          <Text style={[styles.orderDate, { color: colors.muted }]}>{order.date}</Text>
+          <Text style={[styles.orderDate, { color: colors.muted }]}>{formatDateTime(order.createdAt, order.date, t, language)}</Text>
           <Text style={[styles.orderItems, { color: colors.muted }]} numberOfLines={1}>
             {order.items.join(' · ')}
           </Text>

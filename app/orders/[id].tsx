@@ -14,6 +14,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
+import { formatDateTime } from '@/lib/format';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
 import { ReviewModal } from '@/components/ReviewModal';
@@ -22,7 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 export default function OrderTrackingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const { orders, restaurants } = useData();
   const { isGuestMode } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -144,7 +145,7 @@ export default function OrderTrackingScreen() {
               <Text style={[styles.orderNumberLabel, { color: colors.muted }]}>
                 {t('orders.order')} #{order.id}
               </Text>
-              <Text style={[styles.orderDateValue, { color: colors.foreground }]}>{order.date}</Text>
+              <Text style={[styles.orderDateValue, { color: colors.foreground }]}>{formatDateTime(order.createdAt, order.date, t, language)}</Text>
             </View>
             <View style={[styles.statusBadge, { backgroundColor: `${getStatusColor(order.status)}18` }]}>
               <Text style={[styles.statusBadgeText, { color: getStatusColor(order.status) }]}>

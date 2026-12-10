@@ -8,6 +8,8 @@ export const translations = {
     },
     common: {
       offlineBanner: 'No internet connection — showing cached data',
+      today: 'Today',
+      yesterday: 'Yesterday',
       signInRequired: 'Sign In Required',
       signInRequiredDesc: 'Please sign in to access this feature.',
       delete: 'Delete',
@@ -422,6 +424,8 @@ export const translations = {
     },
     common: {
       offlineBanner: 'Nuk ka internet — po shfaqen të dhënat e ruajtura',
+      today: 'Sot',
+      yesterday: 'Dje',
       signInRequired: 'Kërkohet kyçja',
       signInRequiredDesc: 'Ju lutem kyçuni për të përdorur këtë veçori.',
       delete: 'Fshi',

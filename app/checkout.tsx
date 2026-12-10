@@ -135,12 +135,22 @@ export default function CheckoutScreen() {
       return;
     }
 
+    // The driver sees the address details, so the address's saved notes and the
+    // note typed at checkout travel with them.
+    const extraNotes = [selectedAddress.notes, note]
+      .map((n) => n?.trim())
+      .filter(Boolean)
+      .join(' · ');
+    const addressDetails = extraNotes
+      ? `${selectedAddress.details}\n${t('checkout.driverNote')}: ${extraNotes}`
+      : selectedAddress.details;
+
     const { error } = await addOrder(
       restaurant.id,
       orderItems,
       grandTotal,
       selectedAddress.label,
-      selectedAddress.details,
+      addressDetails,
       discountValue > 0 ? discountValue : undefined,
       appliedPromo || undefined,
       paymentLabel,
@@ -152,11 +162,12 @@ export default function CheckoutScreen() {
       Alert.alert(t('common.error'), t('checkout.orderFailed', { error }));
       return;
     }
+    // Go to the orders list first, so the emptied cart never shows a €0.00 checkout.
     clearCart();
+    router.replace('/(tabs)/orders');
     Alert.alert(
       t('checkout.orderPlaced'),
-      t('checkout.orderConfirmed', { name: restaurant?.name ?? '', time: restaurant?.deliveryTime ?? '' }),
-      [{ text: t('checkout.trackOrder'), onPress: () => { router.replace('/(tabs)/orders'); } }]
+      t('checkout.orderConfirmed', { name: restaurant.name, time: restaurant.deliveryTime })
     );
   };
 

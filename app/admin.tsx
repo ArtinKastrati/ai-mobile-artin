@@ -14,7 +14,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { sizedImage } from '@/lib/image';
-import { priceRangeLabel } from '@/lib/format';
+import { formatDateTime, priceRangeLabel } from '@/lib/format';
 import { useColors } from '@/hooks/useColors';
 import { useAuth, Profile, UserRole } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -33,7 +33,7 @@ export default function AdminScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { role, session, profile, loading: authLoading } = useAuth();
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const {
     restaurants,
     menuItems,
@@ -157,6 +157,7 @@ export default function AdminScreen() {
           total: o.total,
           status: o.status,
           date: o.date,
+          createdAt: o.created_at ?? undefined,
           addressLabel: o.address_label ?? undefined,
           addressDetails: o.address_details ?? undefined,
           discountApplied: o.discount_applied ?? undefined,
@@ -344,7 +345,7 @@ export default function AdminScreen() {
             <View style={styles.cardRow}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.cardTitle, { color: colors.foreground }]}>{rest?.name || t('restaurant.notFound')}</Text>
-                <Text style={[styles.cardSub, { color: colors.muted }]}>{item.date}</Text>
+                <Text style={[styles.cardSub, { color: colors.muted }]}>{formatDateTime(item.createdAt, item.date, t, language)}</Text>
               </View>
               <View style={[styles.statusBadge, { backgroundColor: `${statusColor}18` }]}>
                 <Text style={[styles.statusBadgeText, { color: statusColor }]}>{item.status.toUpperCase()}</Text>

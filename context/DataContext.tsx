@@ -20,6 +20,8 @@ export type Review = {
   rating: number;
   comment: string;
   date: string;
+  /** Database timestamp (ISO); used to show the date in the reader's language. */
+  createdAt?: string;
 };
 
 export type Address = {
@@ -52,6 +54,8 @@ export type Order = {
   total: number;
   status: 'delivered' | 'preparing' | 'on_the_way' | 'pending' | 'cancelled';
   date: string;
+  /** Database timestamp (ISO); used to show the date in the reader's language. */
+  createdAt?: string;
   addressLabel?: string;
   addressDetails?: string;
   discountApplied?: number;
@@ -115,6 +119,7 @@ function mapDbOrder(o: any): Order {
     total: o.total,
     status: o.status,
     date: o.date,
+    createdAt: o.created_at ?? undefined,
     addressLabel: o.address_label ?? undefined,
     addressDetails: o.address_details ?? undefined,
     discountApplied: o.discount_applied ?? undefined,
@@ -131,6 +136,7 @@ function mapDbReview(r: any): Review {
     rating: r.rating,
     comment: r.comment,
     date: r.date,
+    createdAt: r.created_at ?? undefined,
   };
 }
 
@@ -445,6 +451,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       total,
       status: 'pending',
       date: `${now.toLocaleDateString()}, ${timeString}`,
+      createdAt: now.toISOString(),
       addressLabel,
       addressDetails,
       discountApplied,
@@ -503,6 +510,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       rating: stars,
       comment,
       date: new Date().toLocaleDateString(),
+      createdAt: new Date().toISOString(),
     };
 
     const { error } = await supabase.from('reviews').insert({
