@@ -19,10 +19,14 @@ type Props = {
   onClose: () => void;
   item: MenuItem | null;
   restaurant: Restaurant;
+  /** When set, "Add" calls this instead of the cart (used by group orders). */
+  onAdd?: (modifiers: SelectedModifier[], notes: string, quantity: number) => void;
+  /** Label for the add button when onAdd is used. */
+  addLabel?: string;
 };
 
 /** Dish sheet: photo, description, options, notes and an add-to-basket bar. */
-export function CustomizationSheet({ visible, onClose, item, restaurant }: Props) {
+export function CustomizationSheet({ visible, onClose, item, restaurant, onAdd, addLabel }: Props) {
   const colors = useColors();
   const { t } = usePreferences();
   const insets = useSafeAreaInsets();
@@ -83,6 +87,11 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
     }
     haptics.heavy();
     const notes = instructions.trim();
+    if (onAdd) {
+      onAdd(selectedModifiers, notes, quantity);
+      onClose();
+      return;
+    }
     const run = (clear: boolean) => {
       if (clear) clearAndAddItem(item, restaurant, selectedModifiers, notes, quantity);
       else addItem(item, restaurant, selectedModifiers, notes, quantity);
@@ -231,7 +240,7 @@ export function CustomizationSheet({ visible, onClose, item, restaurant }: Props
                 </Pressable>
               </View>
               <PressableScale onPress={handleAdd} style={[styles.addBtn, { backgroundColor: colors.primary }]} accessibilityRole="button">
-                <Text style={styles.addText}>{t('customize.addToBasket')}</Text>
+                <Text style={styles.addText}>{addLabel ?? t('customize.addToBasket')}</Text>
                 <Text style={styles.addText}>€{totalPrice.toFixed(2)}</Text>
               </PressableScale>
             </View>

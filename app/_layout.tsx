@@ -23,6 +23,7 @@ import { useColors } from '@/hooks/useColors';
 import { Colors } from '@/constants/colors';
 import { NotificationProvider, useNotification } from '@/context/NotificationContext';
 import { haptics } from '@/lib/haptics';
+import { setPendingRoute } from '@/lib/pendingRoute';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 SplashScreen.preventAutoHideAsync();
@@ -50,6 +51,10 @@ function AppContent() {
     if (authLoading) return;
     const inAuthScreen = segments[0] === 'auth';
     if (!session && !isGuestMode && !inAuthScreen) {
+      // Shared group links should survive the sign-in detour
+      if (segments[0] === 'group' && typeof window !== 'undefined' && window.location?.pathname) {
+        setPendingRoute(window.location.pathname);
+      }
       router.replace('/auth');
     }
   }, [session, authLoading, isGuestMode, segments]);
@@ -98,6 +103,8 @@ function AppContent() {
         <Stack.Screen name="admin" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/addresses" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="orders/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="order-success" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="group/[code]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/edit" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/payment" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/help" options={{ animation: 'slide_from_right' }} />

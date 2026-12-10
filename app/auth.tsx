@@ -10,6 +10,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
+import { takePendingRoute } from '@/lib/pendingRoute';
 import { useData } from '@/context/DataContext';
 import { sizedImage } from '@/lib/image';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -60,7 +61,7 @@ export default function AuthScreen() {
       if (mode === 'signin') {
         const { error } = await signIn(email, password);
         if (error) Alert.alert(t('auth.signInFailed'), friendlyError(error));
-        else router.replace('/(tabs)');
+        else router.replace((takePendingRoute() as any) ?? '/(tabs)');
       } else {
         if (!fullName.trim()) {
           Alert.alert(t('common.error'), t('auth.enterFullName'));
@@ -74,7 +75,7 @@ export default function AuthScreen() {
           // Try auto-sign-in immediately (works when email confirmation is disabled)
           const { error: signInErr } = await signIn(email, password);
           if (!signInErr) {
-            router.replace('/(tabs)');
+            router.replace((takePendingRoute() as any) ?? '/(tabs)');
           } else {
             Alert.alert(
               t('auth.accountCreated'),

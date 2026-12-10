@@ -21,6 +21,8 @@ import { useColors } from '@/hooks/useColors';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { CartButton } from '@/components/CartButton';
 import { CartSheet } from '@/components/CartSheet';
+import { RushRoulette } from '@/components/RushRoulette';
+import { RouletteMark } from '@/components/RouletteMark';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { IconButton } from '@/components/ui/IconButton';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -53,6 +55,7 @@ export default function HomeScreen() {
   const [cartVisible, setCartVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [promoIndex, setPromoIndex] = useState(0);
+  const [rouletteVisible, setRouletteVisible] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const allRestaurantsY = useRef(0);
 
@@ -344,6 +347,35 @@ export default function HomeScreen() {
           }}
         />
 
+        {/* Rush Roulette */}
+        {selectedCategory === 'all' && (
+          <PressableScale
+            scaleTo={0.98}
+            onPress={() => {
+              haptics.medium();
+              setRouletteVisible(true);
+            }}
+            style={[styles.roulette, { backgroundColor: '#1C1512' }]}
+            accessibilityRole="button"
+          >
+            <LinearGradient
+              colors={['rgba(244,81,30,0.55)', 'rgba(244,81,30,0)']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 0.75, y: 0.5 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <RouletteMark size={58} spinning />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.rouletteTag, { color: '#FFB199' }]}>{t('roulette.title').toUpperCase()}</Text>
+              <Text style={[type.h3, { color: '#fff' }]}>{t('roulette.bannerTitle')}</Text>
+              <Text style={[type.small, { color: 'rgba(255,255,255,0.72)' }]} numberOfLines={2}>{t('roulette.bannerSub')}</Text>
+            </View>
+            <View style={[styles.rouletteGo, { backgroundColor: colors.primary }]}>
+              <Text style={[type.smallBold, { color: '#fff' }]}>{t('roulette.spin')}</Text>
+            </View>
+          </PressableScale>
+        )}
+
         {/* Rails */}
         {selectedCategory === 'all' &&
           rails.map((rail) => (
@@ -398,6 +430,7 @@ export default function HomeScreen() {
 
       <CartButton onPress={() => setCartVisible(true)} />
       <CartSheet visible={cartVisible} onClose={() => setCartVisible(false)} />
+      <RushRoulette visible={rouletteVisible} onClose={() => setRouletteVisible(false)} />
     </View>
   );
 }
@@ -456,6 +489,18 @@ const styles = StyleSheet.create({
   catImage: { width: 60, height: 60, borderRadius: 30 },
   catIcon: { alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: space.xl },
+  roulette: {
+    marginHorizontal: space.md,
+    marginTop: space.lg,
+    padding: space.md,
+    borderRadius: radius.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    overflow: 'hidden',
+  },
+  rouletteTag: { fontFamily: font.bold, fontSize: 10, letterSpacing: 1.2 },
+  rouletteGo: { paddingHorizontal: 14, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', paddingVertical: space.xxl, gap: space.sm },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
 });

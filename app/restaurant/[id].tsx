@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
+import { createGroupOrder } from '@/lib/groupOrders';
 import { sizedImage } from '@/lib/image';
 import { useColors } from '@/hooks/useColors';
 import { FoodItemCard } from '@/components/FoodItemCard';
@@ -29,7 +30,7 @@ export default function RestaurantScreen() {
   const insets = useSafeAreaInsets();
   const { t, language } = usePreferences();
   const { restaurants, menuItems, favorites, toggleFavorite, reviews, deleteReview } = useData();
-  const { session, role } = useAuth();
+  const { session, role, profile } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [cartVisible, setCartVisible] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
@@ -101,6 +102,29 @@ export default function RestaurantScreen() {
     const top = sectionY.current[key];
     if (top === undefined) return;
     scrollRef.current?.scrollTo({ y: menuTop.current + top - barHeight - chipsHeight + 1, animated: true });
+  };
+
+  // Start a group order and open its live basket
+  const [startingGroup, setStartingGroup] = useState(false);
+  const startGroup = async () => {
+    if (!restaurant) return;
+    if (!session) {
+      Alert.alert(t('common.signInRequired'), t('group.signIn'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('auth.signIn'), onPress: () => router.push('/auth') },
+      ]);
+      return;
+    }
+    haptics.medium();
+    setStartingGroup(true);
+    const name = profile?.full_name || session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Host';
+    const { data: code, error } = await createGroupOrder(restaurant.id, name);
+    setStartingGroup(false);
+    if (error || !code) {
+      Alert.alert(t('common.error'), error ?? '');
+      return;
+    }
+    router.push({ pathname: '/group/[code]', params: { code } });
   };
 
   const confirmDeleteReview = (review: { id: string; userName: string }) => {
@@ -218,6 +242,23 @@ export default function RestaurantScreen() {
           {restaurant.description ? (
             <Text style={[type.body, { color: colors.mutedForeground, marginTop: space.sm }]}>{restaurant.description}</Text>
           ) : null}
+
+          {/* Order together: live shared basket */}
+          <Pressable
+            onPress={startGroup}
+            disabled={startingGroup}
+            style={[styles.groupBtn, { backgroundColor: colors.foreground, opacity: startingGroup ? 0.7 : 1 }]}
+            accessibilityRole="button"
+          >
+            <View style={[styles.groupIcon, { backgroundColor: colors.primary }]}>
+              <Ionicons name="people" size={18} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyBold, { color: colors.background }]}>{t('group.start')}</Text>
+              <Text style={[type.caption, { color: colors.background, opacity: 0.7 }]} numberOfLines={1}>{t('group.startSub')}</Text>
+            </View>
+            <Ionicons name="arrow-forward" size={18} color={colors.background} />
+          </Pressable>
         </View>
 
         {/* Category chips (in place) */}
@@ -380,6 +421,8 @@ const styles = StyleSheet.create({
   statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statDivider: { width: 1, height: 28 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
+  groupBtn: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg, marginTop: space.md },
+  groupIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   chips: { paddingHorizontal: space.md, gap: space.xs, alignItems: 'center', height: 52 },
   chip: { paddingHorizontal: 14, height: 36, borderRadius: radius.pill, justifyContent: 'center' },
   popularBlock: { marginTop: space.sm },

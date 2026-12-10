@@ -13,6 +13,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { goBack } from '@/lib/navigation';
+import { markGroupOrdered } from '@/lib/groupOrders';
 import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { font, radius, space, type } from '@/constants/theme';
@@ -21,7 +22,7 @@ export default function CheckoutScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { t } = usePreferences();
-  const { promoCode: promoParam } = useLocalSearchParams<{ promoCode?: string }>();
+  const { promoCode: promoParam, group: groupCode } = useLocalSearchParams<{ promoCode?: string; group?: string }>();
   const { session } = useAuth();
   const { addresses, addOrder } = useData();
   const { items, restaurant, total, clearCart } = useCart();
@@ -137,7 +138,7 @@ export default function CheckoutScreen() {
       ? `${selectedAddress.details}\n${t('checkout.driverNote')}: ${extraNotes}`
       : selectedAddress.details;
 
-    const { error } = await addOrder(
+    const { error, orderId } = await addOrder(
       restaurant.id,
       orderItems,
       grandTotal,
@@ -156,11 +157,12 @@ export default function CheckoutScreen() {
     }
     // Go to the orders list first, so the emptied cart never shows a €0.00 checkout.
     clearCart();
-    router.replace('/(tabs)/orders');
-    Alert.alert(
-      t('checkout.orderPlaced'),
-      t('checkout.orderConfirmed', { name: restaurant.name, time: restaurant.deliveryTime })
-    );
+    // A group order: tell everyone in the group it has been placed.
+    if (groupCode && orderId) {
+      await markGroupOrdered(String(groupCode), orderId);
+    }
+    // Celebrate: full-screen confirmation with confetti and the order ticket.
+    router.replace({ pathname: '/order-success', params: { id: orderId ?? '' } });
   };
 
   const topPadding = Platform.OS === 'web' ? 12 : insets.top;

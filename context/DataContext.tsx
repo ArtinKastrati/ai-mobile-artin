@@ -202,7 +202,7 @@ interface DataContextType {
     promoCodeUsed?: string,
     paymentMethod?: string,
     itemsRaw?: OrderItemRecord[]
-  ) => Promise<Result>;
+  ) => Promise<Result & { orderId?: string }>;
   updateOrderStatus: (id: string, status: Order['status']) => Promise<Result>;
   toggleFavorite: (restaurantId: string) => void;
   addAddress: (address: Omit<Address, 'id'>) => void;
@@ -461,7 +461,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     promoCodeUsed?: string,
     paymentMethod?: string,
     itemsRaw?: OrderItemRecord[]
-  ): Promise<Result> => {
+  ): Promise<Result & { orderId?: string }> => {
     const userId = await getCurrentUserId();
     if (!userId) return { error: 'You need to be signed in to place an order.' };
 
@@ -504,7 +504,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     if (error) return { error: error.message };
     setOrders((prev) => [newOrder, ...prev]);
-    return { error: null };
+    return { error: null, orderId: newOrder.id };
   };
 
   const updateOrderStatus = async (id: string, status: Order['status']) => {
