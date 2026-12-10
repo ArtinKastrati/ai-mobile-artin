@@ -19,9 +19,9 @@ export function FormField({ label, onFocus, onBlur, ...input }: Props) {
           styles.formInput,
           {
             color: colors.foreground,
-            backgroundColor: colors.card,
-            borderColor: focused ? colors.primary : colors.border,
-            borderWidth: focused ? 1.5 : 1,
+            backgroundColor: colors.surfaceAlt,
+            borderColor: focused ? colors.primary : 'transparent',
+            borderWidth: 1.5,
           },
         ]}
         onFocus={(e) => { setFocused(true); onFocus?.(e); }}

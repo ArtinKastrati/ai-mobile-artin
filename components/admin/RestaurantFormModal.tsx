@@ -8,7 +8,6 @@ import { FormModal, SwitchRow } from './FormModal';
 import { FormField } from './FormField';
 import { ChipSelect } from './ChipSelect';
 
-const PURPLE = '#7C3AED';
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400&auto=format&fit=crop';
 // Categories a restaurant can belong to (the same ones search and the home page filter by)
 const CATEGORY_IDS = CATEGORIES.map((c) => c.id).filter((id) => id !== 'all');
@@ -85,7 +84,6 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
       visible={visible}
       title={restaurant ? t('admin.editRestaurant') : t('admin.addRestaurant')}
       submitLabel={t('admin.saveRestaurant')}
-      accent={PURPLE}
       onClose={onClose}
       onSubmit={submit}
     >
@@ -96,7 +94,6 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
         options={CATEGORY_IDS.map((id) => ({ label: t(('home.categories.' + id) as any), value: id }))}
         selected={categories}
         onSelect={toggleCategory}
-        activeColor={PURPLE}
       />
       <FormField label={t('admin.deliveryTime')} value={deliveryTime} onChangeText={setDeliveryTime} placeholder={t('admin.deliveryTimePlaceholder')} />
       <FormField label={t('admin.deliveryFee')} value={deliveryFee} onChangeText={setDeliveryFee} keyboardType="numeric" />
@@ -108,9 +105,8 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
         options={(['$', '$$', '$$$'] as PriceRange[]).map((p) => ({ label: priceRangeLabel(p), value: p }))}
         selected={priceRange}
         onSelect={setPriceRange}
-        activeColor={PURPLE}
       />
-      <SwitchRow label={t('admin.featuredRestaurant')} value={featured} onChange={setFeatured} accent={PURPLE} />
+      <SwitchRow label={t('admin.featuredRestaurant')} value={featured} onChange={setFeatured} />
     </FormModal>
   );
 }

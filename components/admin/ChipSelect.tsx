@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '@/hooks/useColors';
 import { adminStyles as styles } from './styles';
+import { type } from '@/constants/theme';
 
 export type ChipOption<T extends string> = { label: string; value: T };
 
@@ -21,7 +22,8 @@ type Props<T extends string> = {
 /** A wrapping row of pill buttons; the selected ones are filled. */
 export function ChipSelect<T extends string>({ label, options, selected, onSelect, activeColor, extra }: Props<T>) {
   const colors = useColors();
-  const accent = activeColor ?? colors.primary;
+  const accent = activeColor ?? colors.foreground;
+  const onAccent = activeColor ? '#fff' : colors.background;
   const isSelected = (v: T) => (Array.isArray(selected) ? selected.includes(v) : selected === v);
 
   const chip = (key: string, text: string, active: boolean, onPress: () => void, icon?: boolean) => (
@@ -32,12 +34,12 @@ export function ChipSelect<T extends string>({ label, options, selected, onSelec
       accessibilityState={{ selected: active }}
       style={[
         styles.catSelectBtn,
-        { backgroundColor: active ? accent : colors.card, borderColor: active ? accent : colors.border },
+        { backgroundColor: active ? accent : colors.surfaceAlt, borderColor: 'transparent' },
         icon ? { flexDirection: 'row', gap: 4 } : null,
       ]}
     >
-      {icon ? <Ionicons name="add" size={14} color={active ? '#fff' : colors.foreground} /> : null}
-      <Text style={{ fontSize: 13, color: active ? '#fff' : colors.foreground }}>{text}</Text>
+      {icon ? <Ionicons name="add" size={14} color={active ? onAccent : colors.foreground} /> : null}
+      <Text style={[type.smallBold, { color: active ? onAccent : colors.foreground }]}>{text}</Text>
     </TouchableOpacity>
   );
 

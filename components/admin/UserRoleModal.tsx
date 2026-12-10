@@ -9,7 +9,6 @@ import { FormModal } from './FormModal';
 import { ChipSelect } from './ChipSelect';
 import { adminStyles as styles } from './styles';
 
-const PURPLE = '#7C3AED';
 
 type Props = {
   visible: boolean;
@@ -39,7 +38,6 @@ export function UserRoleModal({ visible, user, restaurants, onClose, onSave }: P
       visible={visible}
       title={t('admin.manageUserRole')}
       submitLabel={t('admin.saveChanges')}
-      accent={PURPLE}
       onClose={onClose}
       onSubmit={() => { haptics.heavy(); onSave(role, worksAtRestaurant ? restaurantId : null); }}
     >
@@ -61,7 +59,6 @@ export function UserRoleModal({ visible, user, restaurants, onClose, onSave }: P
         ]}
         selected={role}
         onSelect={setRole}
-        activeColor={PURPLE}
       />
 
       {worksAtRestaurant && (
@@ -70,7 +67,6 @@ export function UserRoleModal({ visible, user, restaurants, onClose, onSave }: P
           options={restaurants.map((r) => ({ label: r.name, value: r.id }))}
           selected={restaurantId}
           onSelect={setRestaurantId}
-          activeColor={PURPLE}
         />
       )}
     </FormModal>

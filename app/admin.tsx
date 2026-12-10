@@ -1,13 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-  FlatList,
-  Platform,
-} from 'react-native';
+import { View, Text, ScrollView, Pressable, ActivityIndicator, FlatList, Platform, StyleSheet } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -22,7 +14,11 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
 import { useData, Order } from '@/context/DataContext';
 import { Restaurant, MenuItem } from '@/data/mockData';
-import { adminStyles as styles } from '@/components/admin/styles';
+import { orderStatusLook, isActiveOrder } from '@/lib/orderStatus';
+import { useNotification } from '@/context/NotificationContext';
+import { IconButton } from '@/components/ui/IconButton';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { font, radius, space, type } from '@/constants/theme';
 import { FoodFormModal } from '@/components/admin/FoodFormModal';
 import { RestaurantFormModal } from '@/components/admin/RestaurantFormModal';
 import { UserRoleModal } from '@/components/admin/UserRoleModal';
@@ -58,7 +54,9 @@ export default function AdminScreen() {
   const isRestAdmin = activeRole === 'restaurant_admin';
   const isEmployee = activeRole === 'employee';
 
-  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const topPadding = Platform.OS === 'web' ? 12 : insets.top;
+  const { showNotification } = useNotification();
+  const [orderFilter, setOrderFilter] = useState<'all' | 'active' | 'done'>('active');
   const getRoleLabel = (userRole?: UserRole | null, short = false) => {
     if (userRole === 'admin') return t('admin.roleSuperAdmin');
     if (userRole === 'restaurant_admin') return short ? t('admin.roleRestAdmin') : t('admin.roleRestaurantAdmin');
@@ -173,6 +171,35 @@ export default function AdminScreen() {
     }
   };
 
+  // New orders and status changes arrive live (Supabase Realtime; RLS limits
+  // restaurant staff to their own restaurant's orders).
+  useEffect(() => {
+    if (!session || !(isSuperAdmin || isRestAdmin || isEmployee)) return;
+    const channel = supabase
+      .channel(`admin-orders-${activeRestaurantId ?? 'all'}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'orders',
+          ...(isSuperAdmin || !activeRestaurantId ? {} : { filter: `restaurant_id=eq.${activeRestaurantId}` }),
+        },
+        (payload: any) => {
+          if (payload.eventType === 'INSERT') {
+            haptics.notificationSuccess();
+            showNotification(t('admin.newOrderTitle'), t('admin.newOrderBody'));
+          }
+          fetchAllOrders();
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, isSuperAdmin, isRestAdmin, isEmployee, activeRestaurantId]);
+
   const openManageUser = (u: Profile) => {
     haptics.light();
     setEditingUser(u);
@@ -230,16 +257,18 @@ export default function AdminScreen() {
   }, [allOrders, orders, restaurants, isSuperAdmin, activeRestaurantId]);
 
   // Handle Order Status Changer
+  const changeStatusFor = async (orderId: string, status: Order['status']) => {
+    const { error } = await updateOrderStatus(orderId, status);
+    if (!error) {
+      setAllOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
+    }
+  };
+
   const handleOrderStatusPress = (orderId: string, currentStatus: Order['status']) => {
     haptics.medium();
-    const changeStatus = async (status: Order['status']) => {
-      const { error } = await updateOrderStatus(orderId, status);
-      if (!error) {
-        setAllOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
-      }
-    };
+    const changeStatus = (status: Order['status']) => changeStatusFor(orderId, status);
     Alert.alert(
-      t('orders.status'),
+      t('admin.changeStatus'),
       undefined,
       [
         { text: t('orders.statusPending'), onPress: () => changeStatus('pending') },
@@ -316,314 +345,330 @@ export default function AdminScreen() {
     );
   };
 
-  // Render Functions
-  const renderOrders = () => (
-    <FlatList
-      data={displayOrders}
-      keyExtractor={(o) => o.id}
-      contentContainerStyle={styles.list}
-      showsVerticalScrollIndicator={false}
-      onRefresh={fetchAllOrders}
-      refreshing={loadingOrders}
-      renderItem={({ item }) => {
-        const rest = restaurants.find(r => r.id === item.restaurantId);
-        const statusColors = {
-          pending: '#FFB800',
-          preparing: '#FF9500',
-          on_the_way: '#FF6B35',
-          delivered: '#34C759',
-          cancelled: '#FF3B30',
-        };
-        const statusColor = statusColors[item.status] || '#FFB800';
 
-        return (
-          <TouchableOpacity
-            key={item.id}
-            onPress={() => handleOrderStatusPress(item.id, item.status)}
-            activeOpacity={0.88}
-            style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-          >
-            <View style={styles.cardRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.cardTitle, { color: colors.foreground }]}>{rest?.name || t('restaurant.notFound')}</Text>
-                <Text style={[styles.cardSub, { color: colors.muted }]}>{formatDateTime(item.createdAt, item.date, t, language)}</Text>
-              </View>
-              <View style={[styles.statusBadge, { backgroundColor: `${statusColor}18` }]}>
-                <Text style={[styles.statusBadgeText, { color: statusColor }]}>{item.status.toUpperCase()}</Text>
-              </View>
-            </View>
-            <Text style={[styles.cardItems, { color: colors.mutedForeground }]} numberOfLines={2}>
-              {item.items.join(' · ')}
-            </Text>
-            <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-              <Text style={[styles.footerInfoText, { color: colors.muted }]}>{t('admin.tapToChangeStatus')}</Text>
-              <Text style={[styles.footerPrice, { color: colors.foreground }]}>€{item.total.toFixed(2)}</Text>
-            </View>
-          </TouchableOpacity>
-        );
-      }}
-      ListEmptyComponent={
-        <View style={styles.empty}>
-          <Ionicons name="receipt-outline" size={48} color={colors.muted} />
-          <Text style={[styles.emptyText, { color: colors.muted }]}>{t('admin.noOrders')}</Text>
-        </View>
-      }
-    />
+  // ── Pieces ──────────────────────────────────────────────────────────────
+  const nextStep = (status: Order['status']): { to: Order['status']; label: string; icon: any } | null => {
+    if (status === 'pending') return { to: 'preparing', label: t('admin.nextPreparing'), icon: 'restaurant-outline' };
+    if (status === 'preparing') return { to: 'on_the_way', label: t('admin.nextOnTheWay'), icon: 'bicycle-outline' };
+    if (status === 'on_the_way') return { to: 'delivered', label: t('admin.nextDelivered'), icon: 'checkmark-done-outline' };
+    return null;
+  };
+
+  const filteredOrders = displayOrders.filter((o) =>
+    orderFilter === 'all' ? true : orderFilter === 'active' ? isActiveOrder(o) : !isActiveOrder(o)
   );
+  const activeCount = displayOrders.filter(isActiveOrder).length;
 
-  const renderFoods = () => {
-    return (
-      <View style={{ flex: 1 }}>
-        <TouchableOpacity
-          onPress={openAddFood}
-          style={[styles.addButton, { backgroundColor: colors.primary }]}
-        >
-          <Ionicons name="add" size={20} color="#fff" />
-          <Text style={styles.addButtonText}>{t('admin.addFoodItem')}</Text>
-        </TouchableOpacity>
-        <FlatList
-          data={displayFoods}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.list, { paddingTop: 8 }]}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => {
-            const rest = restaurants.find(r => r.id === item.restaurantId);
-            return (
-              <View style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.cardRow}>
-                  <Image source={{ uri: sizedImage(item.imageUrl, 48) }} style={styles.itemImg} contentFit="cover" />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
-                    <Text style={[styles.cardSub, { color: colors.primary }]} numberOfLines={1}>€{item.price.toFixed(2)}</Text>
-                    <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>{rest?.name || t('admin.unknown')}</Text>
-                  </View>
-                  <View style={styles.actionButtons}>
-                    <TouchableOpacity onPress={() => openEditFood(item)} style={styles.iconBtn}>
-                      <Ionicons name="create-outline" size={20} color={colors.primary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleFoodDelete(item.id)} style={styles.iconBtn}>
-                      <Ionicons name="trash-outline" size={20} color={colors.error} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            );
-          }}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons name="fast-food-outline" size={48} color={colors.muted} />
-              <Text style={[styles.emptyText, { color: colors.muted }]}>{t('admin.noFoodItems')}</Text>
-            </View>
-          }
-        />
+  const Empty = ({ icon, text }: { icon: any; text: string }) => (
+    <View style={s.empty}>
+      <View style={[s.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
+        <Ionicons name={icon} size={28} color={colors.muted} />
       </View>
-    );
-  };
-
-  const renderRestaurants = () => {
-    return (
-      <View style={{ flex: 1 }}>
-        <TouchableOpacity
-          onPress={openAddRest}
-          style={[styles.addButton, { backgroundColor: '#7C3AED' }]}
-        >
-          <Ionicons name="add" size={20} color="#fff" />
-          <Text style={styles.addButtonText}>{t('admin.addRestaurant')}</Text>
-        </TouchableOpacity>
-        <FlatList
-          data={restaurants}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.list, { paddingTop: 8 }]}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <View style={[styles.adminCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.cardRow}>
-                <Image source={{ uri: sizedImage(item.imageUrl, 48) }} style={styles.itemImg} contentFit="cover" />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
-                  <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>{item.cuisine} · {priceRangeLabel(item.priceRange)}</Text>
-                  <Text style={[styles.cardSub, { color: colors.muted }]} numberOfLines={1}>{t('admin.feeAndMin', { fee: '€' + item.deliveryFee.toFixed(2), min: '€' + item.minOrder.toFixed(2) })}</Text>
-                </View>
-                <View style={styles.actionButtons}>
-                  <TouchableOpacity onPress={() => openEditRest(item)} style={styles.iconBtn}>
-                    <Ionicons name="create-outline" size={20} color="#7C3AED" />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleRestDelete(item.id)} style={styles.iconBtn}>
-                    <Ionicons name="trash-outline" size={20} color={colors.error} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons name="restaurant-outline" size={48} color={colors.muted} />
-              <Text style={[styles.emptyText, { color: colors.muted }]}>{t('admin.noRestaurants')}</Text>
-            </View>
-          }
-        />
-      </View>
-    );
-  };
-
-  const renderUsers = () => (
-    <View style={{ flex: 1 }}>
-      {loadingUsers ? (
-        <ActivityIndicator color="#7C3AED" style={{ marginTop: 40 }} />
-      ) : (
-        <FlatList
-          data={users}
-          keyExtractor={(u) => u.id}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item: u }) => {
-            const roleColorMap = {
-              admin: '#7C3AED',
-              restaurant_admin: '#FF9500',
-              employee: '#34C759',
-              client: colors.primary,
-            };
-            const roleColor = roleColorMap[u.role] || colors.primary;
-            const roleLabel = getRoleLabel(u.role, true);
-
-            return (
-              <View key={u.id} style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={[styles.userAvatar, { backgroundColor: roleColor }]}>
-                  <Text style={styles.userAvatarText}>
-                    {(u.full_name ?? u.email ?? '?').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={styles.userInfo}>
-                  <Text style={[styles.userName, { color: colors.foreground }]}>
-                    {u.full_name ?? t('admin.noName')}
-                  </Text>
-                  <Text style={[styles.userEmail, { color: colors.muted }]}>{u.email ?? '—'}</Text>
-                  
-                  <View style={[styles.rolePill, { backgroundColor: `${roleColor}18` }]}>
-                    <Text style={[styles.rolePillText, { color: roleColor }]}>
-                      {roleLabel}
-                    </Text>
-                  </View>
-                  
-                  {u.restaurant_id && (
-                    <Text style={{ fontSize: 11, fontFamily: 'App-Regular', color: colors.muted, marginTop: 4 }}>
-                      {t('admin.restaurantShort')}: {restaurants.find(r => r.id === u.restaurant_id)?.name || `ID: ${u.restaurant_id}`}
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.userActions}>
-                  <TouchableOpacity
-                    onPress={() => openManageUser(u)}
-                    style={[styles.actionBtn, { backgroundColor: '#7C3AED18' }]}
-                  >
-                    <Ionicons name="settings-outline" size={14} color="#7C3AED" />
-                    <Text style={[styles.actionText, { color: '#7C3AED' }]}>{t('admin.manage')}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            );
-          }}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons name="people-outline" size={48} color={colors.muted} />
-              <Text style={[styles.emptyText, { color: colors.muted }]}>{t('admin.noUsers')}</Text>
-            </View>
-          }
-        />
-      )}
+      <Text style={[type.body, { color: colors.mutedForeground, textAlign: 'center' }]}>{text}</Text>
     </View>
   );
 
+  const AddButton = ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <PressableScale onPress={onPress} style={[s.addBtn, { backgroundColor: colors.foreground }]} accessibilityRole="button">
+      <Ionicons name="add" size={20} color={colors.background} />
+      <Text style={[type.bodyBold, { color: colors.background }]}>{label}</Text>
+    </PressableScale>
+  );
+
+  const RowActions = ({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) => (
+    <View style={s.rowActions}>
+      <IconButton icon="create-outline" size={36} onPress={onEdit} accessibilityLabel={t('admin.manage')} />
+      <IconButton icon="trash-outline" size={36} iconColor={colors.error} onPress={onDelete} accessibilityLabel={t('admin.delete')} />
+    </View>
+  );
+
+  // ── Tabs ────────────────────────────────────────────────────────────────
+  const renderOrders = () => (
+    <FlatList
+      data={filteredOrders}
+      keyExtractor={(o) => o.id}
+      contentContainerStyle={s.list}
+      showsVerticalScrollIndicator={false}
+      onRefresh={fetchAllOrders}
+      refreshing={loadingOrders}
+      ListHeaderComponent={
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
+          {([
+            ['active', `${t('admin.filterActive')} · ${activeCount}`],
+            ['done', t('admin.filterDone')],
+            ['all', t('admin.filterAll')],
+          ] as const).map(([key, label]) => {
+            const on = orderFilter === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => { haptics.selection(); setOrderFilter(key); }}
+                style={[s.filterChip, { backgroundColor: on ? colors.foreground : colors.surfaceAlt }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+              >
+                <Text style={[type.smallBold, { color: on ? colors.background : colors.foreground }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      }
+      renderItem={({ item }) => {
+        const rest = restaurants.find((r) => r.id === item.restaurantId);
+        const look = orderStatusLook(item.status, colors);
+        const next = nextStep(item.status);
+        return (
+          <View style={[s.card, { borderColor: isActiveOrder(item) ? look.color + '55' : colors.border, backgroundColor: colors.card }]}>
+            <View style={s.cardTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={1}>
+                  {isSuperAdmin ? rest?.name || t('restaurant.notFound') : `#${item.id.slice(-6).toUpperCase()}`}
+                </Text>
+                <Text style={[type.caption, { color: colors.mutedForeground }]}>
+                  {formatDateTime(item.createdAt, item.date, t, language)}{isSuperAdmin ? `  ·  #${item.id.slice(-6).toUpperCase()}` : ''}
+                </Text>
+              </View>
+              <View style={[s.badge, { backgroundColor: look.bg }]}>
+                <Ionicons name={look.icon} size={12} color={look.color} />
+                <Text style={[s.badgeText, { color: look.color }]}>{t(look.labelKey)}</Text>
+              </View>
+            </View>
+
+            <View style={{ gap: 2 }}>
+              {item.items.map((line, i) => (
+                <Text key={i} style={[type.body, { color: colors.foreground }]}>{line}</Text>
+              ))}
+            </View>
+
+            {(item.addressLabel || item.addressDetails) && (
+              <View style={[s.address, { backgroundColor: colors.surfaceAlt }]}>
+                <Ionicons name="location-outline" size={16} color={colors.mutedForeground} style={{ marginTop: 1 }} />
+                <Text style={[type.small, { color: colors.mutedForeground, flex: 1 }]}>
+                  {item.addressLabel ? `${item.addressLabel} · ` : ''}{item.addressDetails}
+                </Text>
+              </View>
+            )}
+
+            <View style={s.cardBottom}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.h3, { color: colors.foreground }]}>€{item.total.toFixed(2)}</Text>
+                {item.paymentMethod ? <Text style={[type.caption, { color: colors.mutedForeground }]}>{item.paymentMethod}</Text> : null}
+              </View>
+              <IconButton
+                icon="ellipsis-horizontal"
+                size={40}
+                onPress={() => handleOrderStatusPress(item.id, item.status)}
+                accessibilityLabel={t('admin.changeStatus')}
+              />
+              {next && (
+                <PressableScale
+                  onPress={() => {
+                    haptics.medium();
+                    changeStatusFor(item.id, next.to);
+                  }}
+                  style={[s.nextBtn, { backgroundColor: colors.primary }]}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name={next.icon} size={16} color="#fff" />
+                  <Text style={s.nextText}>{next.label}</Text>
+                </PressableScale>
+              )}
+            </View>
+          </View>
+        );
+      }}
+      ListEmptyComponent={<Empty icon="receipt-outline" text={t('admin.noOrders')} />}
+    />
+  );
+
+  const renderFoods = () => (
+    <FlatList
+      data={displayFoods}
+      keyExtractor={(item) => item.id}
+      contentContainerStyle={s.list}
+      showsVerticalScrollIndicator={false}
+      ListHeaderComponent={<AddButton label={t('admin.addFoodItem')} onPress={openAddFood} />}
+      renderItem={({ item, index }) => {
+        const rest = restaurants.find((r) => r.id === item.restaurantId);
+        return (
+          <View style={[s.row, index < displayFoods.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+            <View style={[s.thumb, { backgroundColor: colors.surfaceAlt }]}>
+              <Image source={{ uri: sizedImage(item.imageUrl, 56) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
+              <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={1}>
+                €{item.price.toFixed(2)}  ·  {item.category}{isSuperAdmin ? `  ·  ${rest?.name || t('admin.unknown')}` : ''}
+              </Text>
+              {item.popular ? (
+                <View style={[s.miniTag, { backgroundColor: colors.primaryLight }]}>
+                  <Ionicons name="flame" size={10} color={colors.primary} />
+                  <Text style={[s.miniTagText, { color: colors.primary }]}>{t('restaurant.popular')}</Text>
+                </View>
+              ) : null}
+            </View>
+            <RowActions onEdit={() => openEditFood(item)} onDelete={() => handleFoodDelete(item.id)} />
+          </View>
+        );
+      }}
+      ListEmptyComponent={<Empty icon="fast-food-outline" text={t('admin.noFoodItems')} />}
+    />
+  );
+
+  const renderRestaurants = () => (
+    <FlatList
+      data={restaurants}
+      keyExtractor={(item) => item.id}
+      contentContainerStyle={s.list}
+      showsVerticalScrollIndicator={false}
+      ListHeaderComponent={<AddButton label={t('admin.addRestaurant')} onPress={openAddRest} />}
+      renderItem={({ item, index }) => (
+        <View style={[s.row, index < restaurants.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+          <View style={[s.thumb, { backgroundColor: colors.surfaceAlt }]}>
+            <Image source={{ uri: sizedImage(item.imageUrl, 56) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
+            <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={1}>
+              {item.cuisine}  ·  {priceRangeLabel(item.priceRange)}
+            </Text>
+            <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
+              {t('admin.feeAndMin', { fee: '€' + item.deliveryFee.toFixed(2), min: '€' + item.minOrder.toFixed(2) })}
+            </Text>
+          </View>
+          <RowActions onEdit={() => openEditRest(item)} onDelete={() => handleRestDelete(item.id)} />
+        </View>
+      )}
+      ListEmptyComponent={<Empty icon="restaurant-outline" text={t('admin.noRestaurants')} />}
+    />
+  );
+
+  const roleTone = (r?: UserRole | null) =>
+    r === 'admin' ? colors.info : r === 'restaurant_admin' ? colors.primary : r === 'employee' ? colors.success : colors.mutedForeground;
+
+  const renderUsers = () =>
+    loadingUsers ? (
+      <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
+    ) : (
+      <FlatList
+        data={users}
+        keyExtractor={(u) => u.id}
+        contentContainerStyle={s.list}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item: u, index }) => {
+          const tone = roleTone(u.role);
+          return (
+            <Pressable
+              onPress={() => openManageUser(u)}
+              style={[s.row, index < users.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
+              accessibilityRole="button"
+            >
+              <View style={[s.avatar, { backgroundColor: tone + '22' }]}>
+                <Text style={[s.avatarText, { color: tone }]}>{(u.full_name ?? u.email ?? '?').charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[type.bodyBold, { color: colors.foreground }]} numberOfLines={1}>{u.full_name ?? t('admin.noName')}</Text>
+                <Text style={[type.small, { color: colors.mutedForeground }]} numberOfLines={1}>{u.email ?? '—'}</Text>
+                <View style={s.userMeta}>
+                  <View style={[s.miniTag, { backgroundColor: tone + '1F' }]}>
+                    <Text style={[s.miniTagText, { color: tone }]}>{getRoleLabel(u.role, true)}</Text>
+                  </View>
+                  {u.restaurant_id ? (
+                    <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
+                      {restaurants.find((r) => r.id === u.restaurant_id)?.name || `ID: ${u.restaurant_id}`}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </Pressable>
+          );
+        }}
+        ListEmptyComponent={<Empty icon="people-outline" text={t('admin.noUsers')} />}
+      />
+    );
+
+  const tabs: { key: Tab; label: string; show: boolean }[] = [
+    { key: 'orders', label: t('admin.orders'), show: true },
+    { key: 'foods', label: t('admin.foods'), show: !isEmployee },
+    { key: 'restaurants', label: t('admin.restaurants'), show: isSuperAdmin },
+    { key: 'users', label: t('admin.users'), show: isSuperAdmin },
+  ];
+
+  const restName = activeRestaurantId ? restaurants.find((r) => r.id === activeRestaurantId)?.name : null;
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={[s.container, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: '#7C3AED' }]}>
-        <TouchableOpacity
-          onPress={() => {
-            haptics.light();
-            goBack('/profile');
-          }}
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={22} color="#fff" />
-        </TouchableOpacity>
+      <View style={[s.header, { paddingTop: topPadding + 8 }]}>
+        <IconButton icon="arrow-back" size={38} onPress={() => { haptics.light(); goBack('/profile'); }} accessibilityLabel={t('common.back')} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>
+          <Text style={[type.h2, { color: colors.foreground }]} numberOfLines={1}>
             {isSuperAdmin ? t('profile.adminDashboard') : isRestAdmin ? t('profile.restaurantManager') : t('profile.employeePortal')}
           </Text>
-          <Text style={styles.headerSub}>
-            {!session ? t('admin.demoMode') : t('admin.liveMode')}
-            {activeRestaurantId && ` • ${restaurants.find(r => r.id === activeRestaurantId)?.name || t('admin.restaurantShort') + ' ' + activeRestaurantId}`}
-          </Text>
+          <View style={s.liveRow}>
+            <View style={[s.liveDot, { backgroundColor: session ? colors.success : colors.warning }]} />
+            <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>
+              {!session ? t('admin.demoMode') : t('admin.liveMode')}
+              {restName ? `  ·  ${restName}` : ''}
+            </Text>
+          </View>
         </View>
-        {isSuperAdmin && activeTab === 'users' && (
-          <TouchableOpacity
-            onPress={() => {
-              haptics.light();
-              fetchUsers();
-            }}
-            style={styles.refreshBtn}
-          >
-            <Ionicons name="refresh" size={20} color="#fff" />
-          </TouchableOpacity>
-        )}
+        <IconButton
+          icon="refresh"
+          size={38}
+          onPress={() => {
+            haptics.light();
+            if (activeTab === 'users') fetchUsers();
+            else fetchAllOrders();
+          }}
+          accessibilityLabel="Refresh"
+        />
       </View>
 
-      {/* Stats Summary Panel */}
+      {/* Stats */}
       {!isEmployee && (
-        <View style={styles.statsRow}>
-          <View style={[styles.statCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>{t('admin.salesRevenue')}</Text>
-            <Text style={[styles.statValue, { color: colors.foreground }]}>{stats.revenue}</Text>
+        <View style={s.stats}>
+          <View style={[s.stat, { backgroundColor: colors.foreground }]}>
+            <Ionicons name="cash-outline" size={18} color={colors.background} />
+            <Text style={[type.h2, { color: colors.background }]} numberOfLines={1}>{stats.revenue}</Text>
+            <Text style={[type.caption, { color: colors.background, opacity: 0.7 }]} numberOfLines={1}>{t('admin.salesRevenue')}</Text>
           </View>
-          <View style={[styles.statCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>{t('admin.activeOrders')}</Text>
-            <Text style={[styles.statValue, { color: colors.foreground }]}>{stats.activeOrders}</Text>
+          <View style={[s.stat, { backgroundColor: colors.primaryLight }]}>
+            <Ionicons name="flame-outline" size={18} color={colors.primary} />
+            <Text style={[type.h2, { color: colors.foreground }]}>{stats.activeOrders}</Text>
+            <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{t('admin.activeOrders')}</Text>
           </View>
           {isSuperAdmin && (
-            <View style={[styles.statCard, { backgroundColor: colors.card }]}>
-              <Text style={[styles.statLabel, { color: colors.muted }]}>{t('admin.restaurants')}</Text>
-              <Text style={[styles.statValue, { color: colors.foreground }]}>{stats.totalRestaurants}</Text>
+            <View style={[s.stat, { backgroundColor: colors.surfaceAlt }]}>
+              <Ionicons name="storefront-outline" size={18} color={colors.foreground} />
+              <Text style={[type.h2, { color: colors.foreground }]}>{stats.totalRestaurants}</Text>
+              <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{t('admin.restaurants')}</Text>
             </View>
           )}
         </View>
       )}
 
-      {/* Segment Selector Tabs */}
+      {/* Tabs */}
       {!isEmployee && (
-        <View style={[styles.tabBar, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
-          <TouchableOpacity
-            onPress={() => { haptics.selection(); setActiveTab('orders'); }}
-            style={[styles.tabItem, activeTab === 'orders' && { borderBottomColor: colors.primary }]}
-          >
-            <Text style={[styles.tabLabel, { color: activeTab === 'orders' ? colors.primary : colors.muted }]}>{t('admin.orders')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => { haptics.selection(); setActiveTab('foods'); }}
-            style={[styles.tabItem, activeTab === 'foods' && { borderBottomColor: colors.primary }]}
-          >
-            <Text style={[styles.tabLabel, { color: activeTab === 'foods' ? colors.primary : colors.muted }]}>{t('admin.foods')}</Text>
-          </TouchableOpacity>
-          {isSuperAdmin && (
-            <>
-              <TouchableOpacity
-                onPress={() => { haptics.selection(); setActiveTab('restaurants'); }}
-                style={[styles.tabItem, activeTab === 'restaurants' && { borderBottomColor: colors.primary }]}
+        <View style={[s.segment, { backgroundColor: colors.surfaceAlt }]}>
+          {tabs.filter((x) => x.show).map((x) => {
+            const on = activeTab === x.key;
+            return (
+              <Pressable
+                key={x.key}
+                onPress={() => { haptics.selection(); setActiveTab(x.key); }}
+                style={[s.segmentBtn, on && [{ backgroundColor: colors.card }, s.segmentOn]]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
               >
-                <Text style={[styles.tabLabel, { color: activeTab === 'restaurants' ? colors.primary : colors.muted }]}>{t('admin.restaurants')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => { haptics.selection(); setActiveTab('users'); }}
-                style={[styles.tabItem, activeTab === 'users' && { borderBottomColor: colors.primary }]}
-              >
-                <Text style={[styles.tabLabel, { color: activeTab === 'users' ? colors.primary : colors.muted }]}>{t('admin.users')}</Text>
-              </TouchableOpacity>
-            </>
-          )}
+                <Text style={[type.smallBold, { color: on ? colors.foreground : colors.mutedForeground }]} numberOfLines={1}>{x.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       )}
 
-      {/* Content Rendering based on Tab */}
       <View style={{ flex: 1 }}>
         {activeTab === 'orders' && renderOrders()}
         {activeTab === 'foods' && !isEmployee && renderFoods()}
@@ -655,3 +700,37 @@ export default function AdminScreen() {
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  container: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  stats: { flexDirection: 'row', gap: space.xs, paddingHorizontal: space.md, paddingBottom: space.sm },
+  stat: { flex: 1, padding: space.sm, borderRadius: radius.lg, gap: 2 },
+  segment: { flexDirection: 'row', marginHorizontal: space.md, padding: 4, borderRadius: radius.pill, marginBottom: space.xs },
+  segmentBtn: { flex: 1, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  segmentOn: { boxShadow: '0px 1px 4px rgba(0,0,0,0.12)' } as any,
+  list: { paddingHorizontal: space.md, paddingBottom: 60, paddingTop: space.xs },
+  filterRow: { gap: space.xs, paddingBottom: space.sm, paddingTop: 4 },
+  filterChip: { paddingHorizontal: 14, height: 34, borderRadius: radius.pill, justifyContent: 'center' },
+  card: { borderRadius: radius.xl, borderWidth: 1.5, padding: space.md, gap: space.sm, marginBottom: space.sm },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill },
+  badgeText: { fontSize: 11, fontFamily: font.bold },
+  address: { flexDirection: 'row', gap: 6, padding: space.sm, borderRadius: radius.md },
+  cardBottom: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  nextBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill },
+  nextText: { color: '#fff', fontSize: 14, fontFamily: font.bold },
+  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 48, borderRadius: radius.pill, marginBottom: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  thumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden' },
+  rowActions: { flexDirection: 'row', gap: 6 },
+  miniTag: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, marginTop: 2 },
+  miniTagText: { fontSize: 10, fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 0.3 },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 18, fontFamily: font.bold },
+  userMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  empty: { alignItems: 'center', paddingTop: 60, gap: space.sm, paddingHorizontal: space.xl },
+  emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+});

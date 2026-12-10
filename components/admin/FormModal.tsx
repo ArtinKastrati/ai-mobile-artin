@@ -1,7 +1,10 @@
 import React from 'react';
-import { Modal, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Modal, ScrollView, Switch, Text, View, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { IconButton } from '@/components/ui/IconButton';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { type } from '@/constants/theme';
 import { adminStyles as styles } from './styles';
 
 type Props = {
@@ -15,30 +18,36 @@ type Props = {
   children: React.ReactNode;
 };
 
-/** The slide-up sheet the admin forms share: title, close button, scrolling body, save button. */
+/** The slide-up sheet the admin forms share: title, close button, scrolling body, sticky save button. */
 export function FormModal({ visible, title, submitLabel, accent, onClose, onSubmit, children }: Props) {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>{title}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Close">
-              <Ionicons name="close" size={24} color={colors.foreground} />
-            </TouchableOpacity>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+          <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
+            <View style={[styles.handle, { backgroundColor: colors.border }]} />
+            <View style={styles.modalHeader}>
+              <Text style={[type.h1, { color: colors.foreground, flex: 1 }]} numberOfLines={1}>{title}</Text>
+              <IconButton icon="close" size={36} onPress={onClose} accessibilityLabel="Close" />
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+            <View style={[styles.modalFooter, { borderTopColor: colors.border, paddingBottom: insets.bottom + 12 }]}>
+              <PressableScale
+                onPress={onSubmit}
+                style={[styles.submitBtn, { backgroundColor: accent ?? colors.primary }]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.submitBtnText}>{submitLabel}</Text>
+              </PressableScale>
+            </View>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
-            {children}
-            <TouchableOpacity
-              onPress={onSubmit}
-              style={[styles.submitBtn, { backgroundColor: accent ?? colors.primary, marginTop: 10 }]}
-            >
-              <Text style={styles.submitBtnText}>{submitLabel}</Text>
-            </TouchableOpacity>
-          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -48,13 +57,14 @@ export function SwitchRow({ label, value, onChange, accent }: { label: string; v
   const colors = useColors();
   const color = accent ?? colors.primary;
   return (
-    <View style={[styles.switchGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={{ color: colors.foreground, fontSize: 14, fontFamily: 'App-SemiBold' }}>{label}</Text>
+    <View style={[styles.switchGroup, { backgroundColor: colors.surfaceAlt }]}>
+      <Text style={[type.bodyBold, { color: colors.foreground, flex: 1 }]}>{label}</Text>
       <Switch
         value={value}
         onValueChange={onChange}
-        thumbColor={value ? color : '#ccc'}
-        trackColor={{ true: accent ? `${accent}60` : colors.primaryLight }}
+        thumbColor="#fff"
+        trackColor={{ true: color, false: colors.border }}
+        {...(Platform.OS === 'web' ? ({ activeThumbColor: '#fff' } as any) : {})}
       />
     </View>
   );
