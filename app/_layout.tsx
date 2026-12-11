@@ -25,7 +25,11 @@ import { NotificationProvider, useNotification } from '@/context/NotificationCon
 import { haptics } from '@/lib/haptics';
 import { onPushOpened } from '@/lib/push';
 import { setPendingRoute } from '@/lib/pendingRoute';
+import { initMonitoring } from '@/lib/monitoring';
 import Ionicons from '@expo/vector-icons/Ionicons';
+
+// Error monitoring starts before anything else can fail
+initMonitoring();
 
 SplashScreen.preventAutoHideAsync();
 

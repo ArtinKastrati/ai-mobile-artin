@@ -4,6 +4,7 @@ import { Alert } from '@/lib/alert';
 import { redeemReferral, takePendingReferral } from '@/lib/referral';
 import { usePreferences } from '@/context/PreferencesContext';
 import { disablePush } from '@/lib/push';
+import { setMonitoringUser } from '@/lib/monitoring';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 
@@ -106,6 +107,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // An invite code from sign-up or an invite link is used once signed in.
   const userId = session?.user?.id;
+  // error reports carry the account id only (see lib/monitoring.ts)
+  useEffect(() => setMonitoringUser(userId ?? null), [userId]);
   useEffect(() => {
     if (!userId) return;
     takePendingReferral().then(async (code) => {

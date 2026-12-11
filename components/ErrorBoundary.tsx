@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reloadAppAsync } from 'expo';
 import { Colors } from '@/constants/colors';
+import { reportError } from '@/lib/monitoring';
 import { font, radius } from '@/constants/theme';
 
 const C = Colors.light;
@@ -39,8 +40,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   static getDerivedStateFromError() {
     return { hasError: true };
   }
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('ErrorBoundary caught:', error);
+    reportError(error, { componentStack: info.componentStack });
   }
   render() {
     if (this.state.hasError) return <ErrorFallback />;
