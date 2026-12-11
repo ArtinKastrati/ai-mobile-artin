@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 
 const GUEST_MODE_KEY = 'auth_guest_mode';
 
-export type UserRole = 'client' | 'admin' | 'restaurant_admin' | 'employee';
+export type UserRole = 'client' | 'admin' | 'restaurant_admin' | 'employee' | 'driver';
 
 export type Profile = {
   id: string;

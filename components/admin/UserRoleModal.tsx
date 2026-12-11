@@ -55,6 +55,7 @@ export function UserRoleModal({ visible, user, restaurants, onClose, onSave }: P
           { label: t('admin.roleSuperAdmin'), value: 'admin' },
           { label: t('admin.roleRestaurantAdmin'), value: 'restaurant_admin' },
           { label: t('admin.roleEmployee'), value: 'employee' },
+          { label: t('driver.roleName'), value: 'driver' },
           { label: t('admin.roleClient'), value: 'client' },
         ]}
         selected={role}

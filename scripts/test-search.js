@@ -101,5 +101,33 @@ check('option prices in dish revenue', w.topDishes[1].name === 'Pizza' && w.topD
 check('nothing to compare = null change', st.computeStats(sOrders.slice(0, 3), menu, 7, SNOW).salesChange === null);
 check('old orders: names read from text', st.parseLine('Classic Burger (Large, Cheese) [Notes: no onion] x3').name === 'Classic Burger' && st.parseLine('Classic Burger (Large, Cheese) [Notes: no onion] x3').quantity === 3);
 
+// ── Delivery maps ──
+const g = load('lib/geo.ts');
+const center = { lat: 42.6629, lng: 21.1655 };
+const km1North = { lat: 42.6629 + 1 / 111.2, lng: 21.1655 };
+check('1 km north measures ~1 km', Math.abs(g.distanceKm(center, km1North) - 1) < 0.01);
+check('same point is 0 km', g.distanceKm(center, center) === 0);
+check('short trip has a 2 min floor', g.etaMinutes(center, center) === 2);
+check('5 km ≈ 18 min (road factor, city speed)', g.etaMinutes(center, { lat: center.lat + 5 / 111.2, lng: center.lng }) === 18);
+check('route through restaurant adds up', g.etaMinutes(center, km1North, center) > g.etaMinutes(center, km1North));
+check('missing point = no estimate', g.etaMinutes(center, null) === null);
+check('distance labels', g.formatDistance(0.83) === '850 m' && g.formatDistance(2.43) === '2.4 km');
+check('toLatLng rejects nulls', g.toLatLng(null, 21) === null && g.toLatLng('42.6', '21.1').lat === 42.6);
+
+const near = { lat: center.lat + 0.00005, lng: center.lng }; // ~5 m
+const far = { lat: center.lat + 0.0005, lng: center.lng }; // ~55 m
+check('first position always sent', g.shouldSendPosition(null, center, 0));
+check('not again within 5 s', !g.shouldSendPosition({ at: 0, pos: center }, far, 3000));
+check('moved 55 m after 6 s: sent', g.shouldSendPosition({ at: 0, pos: center }, far, 6000));
+check('standing still after 6 s: not sent', !g.shouldSendPosition({ at: 0, pos: center }, near, 6000));
+check('still sent every 20 s', g.shouldSendPosition({ at: 0, pos: center }, center, 20000));
+
+// ── Delivery card texts ──
+const dl = load('lib/delivery.ts');
+check('portions count quantities', dl.portionCount({ items: [], itemsRaw: [{ quantity: 2 }, { quantity: 1 }] }) === 3);
+check('portions from old order text', dl.portionCount({ items: ['Burger (Large) x2', 'Fries x1'] }) === 3);
+check('address and note split', dl.splitAddress('Rruga A 15\nNote for the driver: 3rd floor').note === '3rd floor' && dl.splitAddress('Rruga A 15\nShënim: kati 3').address === 'Rruga A 15');
+check('no note', dl.splitAddress('Rruga A 15').note === null);
+
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

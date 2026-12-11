@@ -56,13 +56,22 @@ One codebase for **iPhone, Android and the web**, in **English and Albanian**, l
 | 🔎 **Search that forgives** | Restaurants and dishes, accent-free (`qofte` finds *Qoftë*), with categories, filters (free delivery, under 20 min, 4.5★+) and recent searches |
 | 🧺 **Basket & checkout** | Dish options (sizes, sauces, extras), notes for the kitchen, saved addresses on a map, cash on delivery |
 | 🕒 **Order now or later** | Restaurants have real opening hours in Kosovo time; when one is closed you pick a time and it's prepared for then |
-| 📍 **Live order tracking** | Pending → Preparing → On the way → Delivered, updating on screen as the restaurant moves it along |
+| 📍 **Live order tracking** | Follow your driver on a live map with an arrival estimate that counts down, from pickup to your door |
 | 🔔 **Notifications** | Web push in the browser and native push on phones, the moment an order changes |
 | 👥 **Order Together** | Share a link, friends add their own food to one live basket, the host checks out once |
 | 🎡 **Rush Roulette** | Can't decide? Pick a mood, spin, and it chooses a dish for you |
 | ⭐ **Your usual & ratings** | The order you repeat most is one tap away; after delivery you're asked to rate it |
 | 🎁 **Invite a friend** | Each person gets a code; when a friend's first order is delivered, both get free delivery |
 | 🏷️ **Promo codes** | `FAST20` and `FREE`, each usable once per customer |
+
+### For drivers
+
+| | |
+|---|---|
+| 🛵 **One shared driver pool** | Every waiting order shows up instantly with distance, travel time, delivery fee and cash to collect. First to accept gets it |
+| 🗺️ **Guided delivery** | A map with restaurant and customer, one-tap directions in Google or Apple Maps, then *Picked up* → *Delivered* |
+| 🔔 **New-job alerts** | A push notification for every new delivery, plus a running total of today's deliveries and fees |
+| 🔒 **Location only while working** | Shared only during a delivery with the screen open, visible only to that customer and the restaurant, and deleted when the order is done |
 
 ### For restaurants
 
@@ -72,7 +81,7 @@ One codebase for **iPhone, Android and the web**, in **English and Albanian**, l
 | 📊 **Stats** | Sales, order count and average order with the change from the previous period, sales per day, a busy-hours heatmap and the best-selling dishes, for the last 7 or 30 days |
 | 🍔 **Menu editor** | Add and edit dishes, option groups and prices; mark a dish **sold out** in one tap and customers see it immediately |
 | ⏰ **Opening hours** | A week editor, including hours that run past midnight |
-| 👤 **Roles** | `admin` runs the platform, `restaurant_admin` runs one restaurant, `employee` handles its orders, `client` orders food |
+| 👤 **Roles** | `admin` runs the platform, `restaurant_admin` runs one restaurant, `employee` handles its orders, `driver` delivers, `client` orders food |
 
 ### Under the hood
 
@@ -104,6 +113,7 @@ flowchart LR
     DB -- webhook on orders --> FN
     FN -- Expo push --> A
     FN -- Web Push --> W
+    D[Driver's phone<br/>GPS] -- position --> DB
     A & W -. errors .-> S[Sentry]
 ```
 
@@ -139,6 +149,7 @@ app/
   checkout.tsx       Checkout, scheduling and promo codes
   order-success.tsx  Order celebration
   admin.tsx          Dashboard: orders, stats, menu, restaurants, users
+  driver.tsx         Driver mode: waiting deliveries, live map, pickup and drop-off
 components/          UI pieces; admin/ holds the dashboard forms and StatsView
 context/             Auth, cart, data, notifications, preferences
 hooks/               Theme colours, opening status, push, clock
@@ -197,6 +208,9 @@ In Supabase go to **SQL Editor → New query** and run these in order. Every fil
 | 5 | [`supabase/group-orders.sql`](supabase/group-orders.sql) | Order Together |
 | 6 | [`supabase/launch-features.sql`](supabase/launch-features.sql) | Sold out, opening hours, order for later, invites, push tokens |
 | 7 | [`supabase/order-pricing.sql`](supabase/order-pricing.sql) | Server-side pricing and once-per-customer promo codes |
+| 8 | [`supabase/drivers.sql`](supabase/drivers.sql) | Drivers, map positions and live delivery tracking |
+
+Make someone a driver from **Dashboard → Users**, or with `update public.profiles set role = 'driver' where email = '…';`.
 
 Then make yourself an admin:
 
@@ -355,7 +369,7 @@ Optional. Without this the app works the same, just without push alerts.
 1. **Keys.** Run `npx web-push generate-vapid-keys`. Put the public key in [`lib/pushConfig.ts`](lib/pushConfig.ts). Keep the private key out of git (for example in `.env.push.local`, which is ignored).
 2. **Function.** Deploy it with the [Supabase CLI](https://supabase.com/docs/guides/cli):
    ```bash
-   supabase functions deploy notify-order --no-verify-jwt
+   npx supabase functions deploy notify-order --project-ref YOUR-PROJECT-REF --no-verify-jwt
    ```
 3. **Secrets.** In **Edge Functions → Secrets** add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` plus your email) and `WEBHOOK_SECRET` (any long random text).
 4. **Webhook.** In **Database → Webhooks**, create one on `public.orders` for **Insert** and **Update** that calls the `notify-order` function, with the HTTP header `x-webhook-secret` set to the same `WEBHOOK_SECRET`.

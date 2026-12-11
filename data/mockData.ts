@@ -20,6 +20,9 @@ export type Restaurant = {
   description: string;
   /** Weekday ('0' = Sunday) → open/close "HH:MM". Missing day = closed. Undefined = always open. */
   openingHours?: OpeningHours;
+  /** Map position, for drivers and the live map. */
+  lat?: number;
+  lng?: number;
 };
 
 export type DayHours = { open: string; close: string };

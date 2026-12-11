@@ -8,8 +8,12 @@ import { useColors } from '@/hooks/useColors';
 import { haptics } from '@/lib/haptics';
 
 type Props = {
-  onAddressSelected: (address: string) => void;
+  onAddressSelected?: (address: string) => void;
   onDragStateChange?: (dragging: boolean) => void;
+  /** Where the pin starts (an address being edited). The address text is left alone until the pin moves. */
+  initial?: { lat: number; lng: number };
+  /** The pin's position whenever it settles. */
+  onLocationChange?: (lat: number, lng: number) => void;
 };
 
 // Android's map (Google Maps) needs an API key, set at build time through
@@ -36,17 +40,17 @@ const fallbackStyles = StyleSheet.create({
   text: { flex: 1, fontSize: 13, fontFamily: 'App-SemiBold' },
 });
 
-function NativeMapPicker({ onAddressSelected, onDragStateChange }: Props) {
+function NativeMapPicker({ onAddressSelected, onDragStateChange, initial, onLocationChange }: Props) {
   const colors = useColors();
   const [activeAddress, setActiveAddress] = useState('Locating address...');
   const [loading, setLoading] = useState(true);
 
   // Pristina center coordinates
   const initialRegion = {
-    latitude: 42.6629,
-    longitude: 21.1655,
-    latitudeDelta: 0.012,
-    longitudeDelta: 0.012,
+    latitude: initial?.lat ?? 42.6629,
+    longitude: initial?.lng ?? 21.1655,
+    latitudeDelta: initial ? 0.004 : 0.012,
+    longitudeDelta: initial ? 0.004 : 0.012,
   };
 
   const reverseGeocode = async (lat: number, lon: number) => {
@@ -64,23 +68,27 @@ function NativeMapPicker({ onAddressSelected, onDragStateChange }: Props) {
         const parts = data.display_name.split(',');
         const cleanAddress = parts.slice(0, 3).join(',').trim();
         setActiveAddress(cleanAddress);
-        onAddressSelected(cleanAddress);
+        onAddressSelected?.(cleanAddress);
       } else {
         const fallback = `Coord: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
         setActiveAddress(fallback);
-        onAddressSelected(fallback);
+        onAddressSelected?.(fallback);
       }
     } catch (e) {
       console.warn('Geocoding error:', e);
       const fallback = `Coord: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
       setActiveAddress(fallback);
-      onAddressSelected(fallback);
+      onAddressSelected?.(fallback);
     }
   };
 
   useEffect(() => {
-    // Initial geocode load
-    reverseGeocode(initialRegion.latitude, initialRegion.longitude);
+    // A new address starts from the map centre; an edited one keeps its text
+    if (initial) setActiveAddress(`${initial.lat.toFixed(5)}, ${initial.lng.toFixed(5)}`);
+    else {
+      reverseGeocode(initialRegion.latitude, initialRegion.longitude);
+      onLocationChange?.(initialRegion.latitude, initialRegion.longitude);
+    }
     setLoading(false);
   }, []);
 
@@ -95,6 +103,7 @@ function NativeMapPicker({ onAddressSelected, onDragStateChange }: Props) {
       onDragStateChange(false);
     }
     haptics.light();
+    onLocationChange?.(region.latitude, region.longitude);
     reverseGeocode(region.latitude, region.longitude);
   };
 

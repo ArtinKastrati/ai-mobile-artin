@@ -19,6 +19,9 @@ import { goBack } from '@/lib/navigation';
 import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { font, radius, space, type } from '@/constants/theme';
+import { LiveMap } from '@/components/LiveMap';
+import { useDriverLocation } from '@/hooks/useDriverLocation';
+import { etaMinutes, toLatLng } from '@/lib/geo';
 
 const STEPS = [
   { titleKey: 'orders.placedTitle', descKey: 'orders.placedDesc', icon: 'receipt-outline' },
@@ -45,6 +48,12 @@ export default function OrderTrackingScreen() {
   const restaurant = order ? restaurants.find((r) => r.id === order.restaurantId) : null;
   const look = order ? orderStatusLook(order.status, colors) : null;
   const active = order ? isActiveOrder(order) : false;
+  const hasDriver = !!order?.driverId && active;
+  const driverFix = useDriverLocation(hasDriver ? order?.id : null);
+  const restaurantPin = restaurant ? toLatLng(restaurant.lat, restaurant.lng) : null;
+  const homePin = order ? toLatLng(order.addressLat, order.addressLng) : null;
+  // live estimate once the driver has the food and we know where both are
+  const liveEta = order?.status === 'on_the_way' && driverFix ? etaMinutes(driverFix, homePin) : null;
 
   // Pulsing ring behind the status icon while the order is active
   const pulse = useSharedValue(0);
@@ -99,19 +108,24 @@ export default function OrderTrackingScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
         {/* Status hero */}
         <View style={styles.hero}>
-          <View style={styles.iconStack}>
-            <Animated.View style={[styles.pulse, { backgroundColor: look.color }, pulseStyle]} />
-            <View style={[styles.statusIcon, { backgroundColor: look.bg }]}>
-              <Ionicons name={look.icon} size={34} color={look.color} />
+          {/* with a driver on the way the live map leads, so the big icon steps aside */}
+          {!hasDriver ? (
+            <View style={styles.iconStack}>
+              <Animated.View style={[styles.pulse, { backgroundColor: look.color }, pulseStyle]} />
+              <View style={[styles.statusIcon, { backgroundColor: look.bg }]}>
+                <Ionicons name={look.icon} size={34} color={look.color} />
+              </View>
             </View>
-          </View>
-          <Text style={[type.display, { color: colors.foreground, textAlign: 'center' }]}>{t(look.labelKey)}</Text>
+          ) : null}
+          <Text style={[hasDriver ? type.h1 : type.display, { color: colors.foreground, textAlign: 'center' }]}>{t(look.labelKey)}</Text>
           <Text style={[type.body, { color: colors.mutedForeground, textAlign: 'center' }]}>{statusDesc}</Text>
           {active && restaurant ? (
             <View style={[styles.eta, { backgroundColor: colors.surfaceAlt }]}>
               <Ionicons name={order.scheduledFor ? 'calendar-outline' : 'time-outline'} size={15} color={colors.foreground} />
               <Text style={[type.smallBold, { color: colors.foreground }]}>
-                {order.scheduledFor
+                {liveEta !== null
+                  ? t('driver.customerEta', { min: liveEta })
+                  : order.scheduledFor
                   ? t('hours.scheduledFor', { when: formatWhen(order.scheduledFor, t) })
                   : t('orders.eta', { time: restaurant.deliveryTime })}
               </Text>
@@ -127,8 +141,37 @@ export default function OrderTrackingScreen() {
           )}
         </View>
 
-        {/* Route strip */}
-        {!cancelled && (
+        {/* Live delivery: the real driver on a map */}
+        {hasDriver && order ? (
+          <View style={[styles.card, { gap: space.sm, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: 'transparent' }]}>
+            <LiveMap restaurant={restaurantPin} home={homePin} driver={driverFix} height={230} />
+            <View style={[styles.driverCard, { backgroundColor: colors.surfaceAlt }]}>
+              <View style={[styles.driverAvatar, { backgroundColor: colors.primary }]}>
+                <Text style={styles.driverInitial}>{(order.driverName ?? '?').charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.bodyBold, { color: colors.foreground }]}>
+                  {order.status === 'on_the_way'
+                    ? t('driver.customerOnTheWay', { name: order.driverName ?? '' })
+                    : t('driver.customerToRestaurant', { name: order.driverName ?? '' })}
+                </Text>
+                <Text style={[type.small, { color: colors.mutedForeground }]}>
+                  {(() => {
+                    if (!driverFix) return t('driver.customerWaitingGps');
+                    return liveEta !== null ? t('driver.customerEta', { min: liveEta }) : t('driver.customerLive');
+                  })()}
+                </Text>
+              </View>
+              <View style={[styles.liveBadge, { backgroundColor: driverFix ? colors.successLight : colors.background }]}>
+                <View style={[styles.liveDot, { backgroundColor: driverFix ? colors.success : colors.muted }]} />
+                <Text style={[styles.liveText, { color: driverFix ? colors.success : colors.muted }]}>{t('driver.live')}</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Route strip (before a driver takes the order) */}
+        {active && !hasDriver && (
           <View style={[styles.card, { backgroundColor: colors.surfaceAlt }]}>
             <View style={styles.route}>
               <View style={[styles.routeLine, { borderColor: colors.border }]} />
@@ -146,7 +189,9 @@ export default function OrderTrackingScreen() {
               <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{restaurant?.name}</Text>
               <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{order.addressLabel}</Text>
             </View>
-            <Text style={[type.caption, { color: colors.muted, marginTop: space.xs }]}>{t('orders.trackingNote')}</Text>
+            <Text style={[type.caption, { color: colors.muted, marginTop: space.xs }]}>
+              {active && !order.scheduledFor ? t('driver.customerLooking') : t('orders.trackingNote')}
+            </Text>
           </View>
         )}
 
@@ -281,6 +326,12 @@ const styles = StyleSheet.create({
   iconStack: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   pulse: { position: 'absolute', width: 84, height: 84, borderRadius: 42 },
   statusIcon: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
+  driverCard: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg },
+  driverAvatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  driverInitial: { color: '#fff', fontSize: 18, fontFamily: font.bold },
+  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 26, borderRadius: radius.pill },
+  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  liveText: { fontSize: 11, fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 0.4 },
   eta: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, marginTop: space.xs },
   progress: { flexDirection: 'row', gap: 5, alignSelf: 'stretch', marginTop: space.md },
   progressSeg: { flex: 1, height: 6, borderRadius: 3 },

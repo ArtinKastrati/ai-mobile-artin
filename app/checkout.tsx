@@ -217,7 +217,8 @@ export default function CheckoutScreen() {
       appliedPromo || undefined,
       paymentLabel,
       itemsRaw,
-      scheduledFor ?? undefined
+      scheduledFor ?? undefined,
+      selectedAddress.lat != null && selectedAddress.lng != null ? { lat: selectedAddress.lat, lng: selectedAddress.lng } : undefined
     );
 
     setLoading(false);

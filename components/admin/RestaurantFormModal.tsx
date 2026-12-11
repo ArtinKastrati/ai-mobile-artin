@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { useColors } from '@/hooks/useColors';
+import { MapPicker } from '@/components/MapPicker';
 import { Alert } from '@/lib/alert';
 import { haptics } from '@/lib/haptics';
 import { priceRangeLabel } from '@/lib/format';
@@ -34,6 +37,8 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
   const [image, setImage] = useState('');
   const [description, setDescription] = useState('');
   const [featured, setFeatured] = useState(false);
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const colors = useColors();
 
   // Fill the form each time it opens
   useEffect(() => {
@@ -48,6 +53,7 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
     setImage(restaurant?.imageUrl ?? '');
     setDescription(restaurant?.description ?? '');
     setFeatured(!!restaurant?.featured);
+    setPin(restaurant?.lat != null && restaurant?.lng != null ? { lat: restaurant.lat, lng: restaurant.lng } : null);
   }, [visible, restaurant]);
 
   const toggleCategory = (id: string) =>
@@ -74,6 +80,7 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
         priceRange,
         description,
         featured,
+        ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
       },
       restaurant?.id
     );
@@ -106,7 +113,24 @@ export function RestaurantFormModal({ visible, restaurant, onClose, onSave }: Pr
         selected={priceRange}
         onSelect={setPriceRange}
       />
+      <View style={styles.group}>
+        <Text style={[styles.label, { color: colors.mutedForeground }]}>{t('driver.restaurantLocation')}</Text>
+        {visible ? (
+          <MapPicker
+            key={restaurant?.id ?? 'new'}
+            initial={restaurant?.lat != null && restaurant?.lng != null ? { lat: restaurant.lat, lng: restaurant.lng } : undefined}
+            onLocationChange={(lat, lng) => setPin({ lat, lng })}
+          />
+        ) : null}
+        <Text style={[styles.hint, { color: colors.muted }]}>{t('driver.restaurantLocationHint')}</Text>
+      </View>
       <SwitchRow label={t('admin.featuredRestaurant')} value={featured} onChange={setFeatured} />
     </FormModal>
   );
 }
+
+const styles = StyleSheet.create({
+  group: { gap: 8, marginBottom: 16 },
+  label: { fontSize: 13, fontFamily: 'App-SemiBold' },
+  hint: { fontSize: 12, fontFamily: 'App-Medium' },
+});

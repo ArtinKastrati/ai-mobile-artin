@@ -3,13 +3,18 @@ import { View, Text, StyleSheet, Platform, ActivityIndicator } from 'react-nativ
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '@/hooks/useColors';
 import { haptics } from '@/lib/haptics';
+import { loadLeaflet, PRISHTINA, TILE_ATTRIBUTION, TILE_URL } from '@/lib/leaflet';
 
 type Props = {
-  onAddressSelected: (address: string) => void;
+  onAddressSelected?: (address: string) => void;
   onDragStateChange?: (dragging: boolean) => void;
+  /** Where the pin starts (an address being edited). The address text is left alone until the pin moves. */
+  initial?: { lat: number; lng: number };
+  /** The pin's position whenever it settles. */
+  onLocationChange?: (lat: number, lng: number) => void;
 };
 
-export function MapPicker({ onAddressSelected, onDragStateChange }: Props) {
+export function MapPicker({ onAddressSelected, onDragStateChange, initial, onLocationChange }: Props) {
   const colors = useColors();
   const [activeAddress, setActiveAddress] = useState('Loading map...');
   const [loading, setLoading] = useState(true);
@@ -32,17 +37,17 @@ export function MapPicker({ onAddressSelected, onDragStateChange }: Props) {
         const parts = data.display_name.split(',');
         const cleanAddress = parts.slice(0, 3).join(',').trim();
         setActiveAddress(cleanAddress);
-        onAddressSelected(cleanAddress);
+        onAddressSelected?.(cleanAddress);
       } else {
         const fallback = `Coord: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
         setActiveAddress(fallback);
-        onAddressSelected(fallback);
+        onAddressSelected?.(fallback);
       }
     } catch (e) {
       console.warn('Geocoding error:', e);
       const fallback = `Coord: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
       setActiveAddress(fallback);
-      onAddressSelected(fallback);
+      onAddressSelected?.(fallback);
     }
   };
 
@@ -50,64 +55,37 @@ export function MapPicker({ onAddressSelected, onDragStateChange }: Props) {
     if (Platform.OS !== 'web') return;
 
     let mapInstance: any = null;
+    let cancelled = false;
 
-    const initMap = () => {
-      const L = (window as any).L;
-      if (!L || !containerRef.current) return;
+    loadLeaflet()
+      .then((L) => {
+        if (cancelled || !containerRef.current) return;
+        setLoading(false);
 
-      setLoading(false);
+        const start = initial ?? PRISHTINA;
+        if (initial) setActiveAddress(`${start.lat.toFixed(5)}, ${start.lng.toFixed(5)}`);
+        else {
+          reverseGeocode(start.lat, start.lng);
+          onLocationChange?.(start.lat, start.lng);
+        }
 
-      // Start at Pristina center
-      const startLat = 42.6629;
-      const startLon = 21.1655;
+        mapInstance = L.map(containerRef.current, { zoomControl: false }).setView([start.lat, start.lng], initial ? 17 : 15);
+        mapRef.current = mapInstance;
+        L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION }).addTo(mapInstance);
 
-      reverseGeocode(startLat, startLon);
-
-      mapInstance = L.map(containerRef.current, {
-        zoomControl: false,
-      }).setView([startLat, startLon], 15);
-
-      mapRef.current = mapInstance;
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-      }).addTo(mapInstance);
-
-      mapInstance.on('movestart', () => {
-        if (onDragStateChange) onDragStateChange(true);
-      });
-
-      mapInstance.on('moveend', () => {
-        if (onDragStateChange) onDragStateChange(false);
-        haptics.light();
-        const center = mapInstance.getCenter();
-        reverseGeocode(center.lat, center.lng);
-      });
-    };
-
-    const loadAssetsAndInit = () => {
-      const L = (window as any).L;
-      if (L) {
-        initMap();
-        return;
-      }
-
-      // Load Leaflet CSS
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-      document.head.appendChild(link);
-
-      // Load Leaflet JS
-      const script = document.createElement('script');
-      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.onload = initMap;
-      document.head.appendChild(script);
-    };
-
-    loadAssetsAndInit();
+        mapInstance.on('movestart', () => onDragStateChange?.(true));
+        mapInstance.on('moveend', () => {
+          onDragStateChange?.(false);
+          haptics.light();
+          const center = mapInstance.getCenter();
+          onLocationChange?.(center.lat, center.lng);
+          reverseGeocode(center.lat, center.lng);
+        });
+      })
+      .catch(() => setActiveAddress('Map unavailable'));
 
     return () => {
+      cancelled = true;
       if (mapInstance) {
         mapInstance.remove();
       }

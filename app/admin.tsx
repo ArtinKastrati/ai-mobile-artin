@@ -12,7 +12,7 @@ import { useAuth, Profile, UserRole } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { usePreferences } from '@/context/PreferencesContext';
 import { haptics } from '@/lib/haptics';
-import { useData, Order } from '@/context/DataContext';
+import { useData, Order, mapDbOrder } from '@/context/DataContext';
 import { Restaurant, MenuItem } from '@/data/mockData';
 import { orderStatusLook, isActiveOrder } from '@/lib/orderStatus';
 import { useNotification } from '@/context/NotificationContext';
@@ -66,6 +66,7 @@ export default function AdminScreen() {
     if (userRole === 'admin') return t('admin.roleSuperAdmin');
     if (userRole === 'restaurant_admin') return short ? t('admin.roleRestAdmin') : t('admin.roleRestaurantAdmin');
     if (userRole === 'employee') return t('admin.roleEmployee');
+    if (userRole === 'driver') return t('driver.roleName');
     return t('admin.roleClient');
   };
 
@@ -94,6 +95,10 @@ export default function AdminScreen() {
     if (authLoading || dataLoading) return;
     if (activeRole === 'client' || !activeRole) {
       router.replace('/(tabs)/profile');
+      return;
+    }
+    if (activeRole === 'driver') {
+      router.replace('/driver' as any);
       return;
     }
     if (isSuperAdmin) {
@@ -154,23 +159,7 @@ export default function AdminScreen() {
 
       const { data, error } = await query;
       if (!error && data) {
-        setAllOrders(data.map((o: any) => ({
-          id: o.id,
-          restaurantId: o.restaurant_id,
-          items: o.items ?? [],
-          itemsRaw: o.items_raw ?? undefined,
-          reviewed: o.reviewed ?? false,
-          total: o.total,
-          status: o.status,
-          date: o.date,
-          createdAt: o.created_at ?? undefined,
-          addressLabel: o.address_label ?? undefined,
-          addressDetails: o.address_details ?? undefined,
-          discountApplied: o.discount_applied ?? undefined,
-          promoCodeUsed: o.promo_code_used ?? undefined,
-          paymentMethod: o.payment_method ?? undefined,
-          scheduledFor: o.scheduled_for ?? undefined,
-        })));
+        setAllOrders(data.map(mapDbOrder));
       }
     } catch (e) {
       console.error('Error fetching all orders', e);
@@ -455,6 +444,15 @@ export default function AdminScreen() {
               </View>
             ) : null}
 
+            {isActiveOrder(item) || item.driverName ? (
+              <View style={s.driverRow}>
+                <Ionicons name="bicycle" size={14} color={item.driverName ? colors.foreground : colors.muted} />
+                <Text style={[type.small, { color: item.driverName ? colors.foreground : colors.muted }]}>
+                  {item.driverName ? t('driver.driverIs', { name: item.driverName }) : t('driver.noDriverYet')}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={{ gap: 2 }}>
               {item.items.map((line, i) => (
                 <Text key={i} style={[type.body, { color: colors.foreground }]}>{line}</Text>
@@ -583,7 +581,7 @@ export default function AdminScreen() {
   );
 
   const roleTone = (r?: UserRole | null) =>
-    r === 'admin' ? colors.info : r === 'restaurant_admin' ? colors.primary : r === 'employee' ? colors.success : colors.mutedForeground;
+    r === 'admin' ? colors.info : r === 'restaurant_admin' || r === 'driver' ? colors.primary : r === 'employee' ? colors.success : colors.mutedForeground;
 
   const renderUsers = () =>
     loadingUsers ? (
@@ -803,6 +801,7 @@ const s = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { fontSize: 11, fontFamily: font.bold },
   address: { flexDirection: 'row', gap: 6, padding: space.sm, borderRadius: radius.md },
+  driverRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardBottom: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nextBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill },
   nextText: { color: '#fff', fontSize: 14, fontFamily: font.bold },

@@ -188,6 +188,8 @@ export default function ProfileScreen() {
       ? { label: t('profile.restaurantAdmin'), icon: 'restaurant', color: colors.primary }
       : activeRole === 'employee'
       ? { label: t('profile.employee'), icon: 'briefcase', color: colors.success }
+      : activeRole === 'driver'
+      ? { label: t('driver.roleName'), icon: 'bicycle', color: colors.primary }
       : { label: t('profile.client'), icon: 'person', color: colors.mutedForeground };
 
   const stats = [
@@ -286,6 +288,28 @@ export default function ProfileScreen() {
               <Text style={[type.small, { color: colors.background, opacity: 0.7 }]}>
                 {activeRole === 'admin' ? t('profile.managePlatform') : t('profile.manageRestaurantOps')}
               </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.background} />
+          </PressableScale>
+        </View>
+      )}
+
+      {activeRole === 'driver' && session && (
+        <View style={styles.section}>
+          <PressableScale
+            onPress={() => {
+              haptics.medium();
+              router.push('/driver' as any);
+            }}
+            style={[styles.adminBtn, { backgroundColor: colors.foreground }]}
+            accessibilityRole="button"
+          >
+            <View style={[styles.adminIcon, { backgroundColor: colors.primary }]}>
+              <Ionicons name="bicycle" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyBold, { color: colors.background }]}>{t('driver.modeTitle')}</Text>
+              <Text style={[type.small, { color: colors.background, opacity: 0.7 }]}>{t('driver.modeBody')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.background} />
           </PressableScale>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -35,6 +35,9 @@ export default function AddressesScreen() {
   const [label, setLabel] = useState('');
   const [details, setDetails] = useState('');
   const [notes, setNotes] = useState('');
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  // Editing an address: the map's first look-up must not overwrite the typed text
+  const keepTextOnce = useRef(false);
 
   // Active input focus states
   const [focusedField, setFocusedField] = useState<'label' | 'details' | 'notes' | null>(null);
@@ -48,6 +51,8 @@ export default function AddressesScreen() {
     setLabel('');
     setDetails('');
     setNotes('');
+    setPin(null);
+    keepTextOnce.current = false;
     setModalVisible(true);
   };
 
@@ -57,6 +62,9 @@ export default function AddressesScreen() {
     setLabel(address.label);
     setDetails(address.details);
     setNotes(address.notes || '');
+    setPin(address.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null);
+    // with a saved pin the map starts there quietly; without one it looks up the city centre first
+    keepTextOnce.current = address.lat == null || address.lng == null;
     setModalVisible(true);
   };
 
@@ -71,6 +79,7 @@ export default function AddressesScreen() {
       label: label.trim(),
       details: details.trim(),
       notes: notes.trim() || undefined,
+      ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
     };
 
     if (editingAddress) {
@@ -209,7 +218,12 @@ export default function AddressesScreen() {
               <View style={styles.formGroup}>
                 <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>{t('addresses.locateOnMap')}</Text>
                 <MapPicker
-                  onAddressSelected={(address) => setDetails(address)}
+                  initial={editingAddress?.lat != null && editingAddress?.lng != null ? { lat: editingAddress.lat, lng: editingAddress.lng } : undefined}
+                  onLocationChange={(lat, lng) => setPin({ lat, lng })}
+                  onAddressSelected={(address) => {
+                    if (keepTextOnce.current) keepTextOnce.current = false;
+                    else setDetails(address);
+                  }}
                   onDragStateChange={(dragging) => setScrollEnabled(!dragging)}
                 />
               </View>

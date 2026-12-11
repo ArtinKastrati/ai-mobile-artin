@@ -109,6 +109,7 @@ function AppContent() {
         <Stack.Screen name="auth" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
         <Stack.Screen name="notifications" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
         <Stack.Screen name="admin" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="driver" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/addresses" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="orders/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="order-success" options={{ animation: 'fade', gestureEnabled: false }} />

@@ -29,6 +29,9 @@ export type Address = {
   label: string;
   details: string;
   notes?: string;
+  /** Map pin, when the customer placed one. */
+  lat?: number;
+  lng?: number;
 };
 
 export type ProfileDetails = {
@@ -55,6 +58,15 @@ export type Order = {
   paymentMethod?: string;
   /** ISO time the customer asked for delivery; undefined = as soon as possible. */
   scheduledFor?: string;
+  /** Map pin of the delivery address. */
+  addressLat?: number;
+  addressLng?: number;
+  /** The driver delivering it (shared driver pool). */
+  driverId?: string;
+  driverName?: string;
+  acceptedAt?: string;
+  pickedUpAt?: string;
+  deliveredAt?: string;
 };
 
 const DEFAULT_REVIEWS: Review[] = [
@@ -87,6 +99,8 @@ function mapDbRestaurant(r: any): Restaurant {
     priceRange: r.price_range,
     description: r.description,
     openingHours: r.opening_hours ?? undefined,
+    lat: r.lat ?? undefined,
+    lng: r.lng ?? undefined,
   };
 }
 
@@ -105,7 +119,7 @@ function mapDbMenuItem(m: any): MenuItem {
   };
 }
 
-function mapDbOrder(o: any): Order {
+export function mapDbOrder(o: any): Order {
   return {
     id: o.id,
     restaurantId: o.restaurant_id,
@@ -122,6 +136,13 @@ function mapDbOrder(o: any): Order {
     promoCodeUsed: o.promo_code_used ?? undefined,
     paymentMethod: o.payment_method ?? undefined,
     scheduledFor: o.scheduled_for ?? undefined,
+    addressLat: o.address_lat ?? undefined,
+    addressLng: o.address_lng ?? undefined,
+    driverId: o.driver_id ?? undefined,
+    driverName: o.driver_name ?? undefined,
+    acceptedAt: o.accepted_at ?? undefined,
+    pickedUpAt: o.picked_up_at ?? undefined,
+    deliveredAt: o.delivered_at ?? undefined,
   };
 }
 
@@ -144,8 +165,14 @@ function mapDbAddress(a: any): Address {
     label: a.label,
     details: a.details,
     notes: a.notes ?? undefined,
+    lat: a.lat ?? undefined,
+    lng: a.lng ?? undefined,
   };
 }
+
+/** Map pin columns, only when there is a pin (older databases may lack the columns). */
+const pinColumns = (p: { lat?: number; lng?: number }) =>
+  p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {};
 
 function restaurantToRow(r: Restaurant) {
   return {
@@ -159,6 +186,7 @@ function restaurantToRow(r: Restaurant) {
     featured: r.featured ?? false,
     price_range: r.priceRange,
     description: r.description,
+    ...pinColumns(r),
   };
 }
 
@@ -209,7 +237,8 @@ interface DataContextType {
     promoCodeUsed?: string,
     paymentMethod?: string,
     itemsRaw?: OrderItemRecord[],
-    scheduledFor?: string
+    scheduledFor?: string,
+    addressPin?: { lat: number; lng: number }
   ) => Promise<Result & { orderId?: string }>;
   updateOrderStatus: (id: string, status: Order['status']) => Promise<Result>;
   toggleFavorite: (restaurantId: string) => void;
@@ -493,7 +522,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     promoCodeUsed?: string,
     paymentMethod?: string,
     itemsRaw?: OrderItemRecord[],
-    scheduledFor?: string
+    scheduledFor?: string,
+    addressPin?: { lat: number; lng: number }
   ): Promise<Result & { orderId?: string }> => {
     const userId = await getCurrentUserId();
     if (!userId) return { error: 'You need to be signed in to place an order.' };
@@ -517,10 +547,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       promoCodeUsed,
       paymentMethod,
       scheduledFor,
+      addressLat: addressPin?.lat,
+      addressLng: addressPin?.lng,
     };
 
     const { error } = await supabase.from('orders').insert({
       ...(scheduledFor ? { scheduled_for: scheduledFor } : {}),
+      ...(addressPin ? { address_lat: addressPin.lat, address_lng: addressPin.lng } : {}),
       id: newOrder.id,
       user_id: userId,
       restaurant_id: newOrder.restaurantId,
@@ -677,6 +710,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       label: newAddress.label,
       details: newAddress.details,
       notes: newAddress.notes ?? null,
+      ...pinColumns(newAddress),
     });
     if (!error) setAddresses((prev) => [...prev, newAddress]);
     report(error);
@@ -694,6 +728,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       label: address.label,
       details: address.details,
       notes: address.notes ?? null,
+      ...pinColumns(address),
     }).eq('id', address.id);
     if (!error) setAddresses((prev) => prev.map((a) => (a.id === address.id ? address : a)));
     report(error);
