@@ -19,6 +19,9 @@ import { useNotification } from '@/context/NotificationContext';
 import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { font, radius, space, type } from '@/constants/theme';
+import { formatWhen } from '@/hooks/useOpenStatus';
+import { PushSettingRow } from '@/components/PushSettingRow';
+import { HoursFormModal } from '@/components/admin/HoursFormModal';
 import { FoodFormModal } from '@/components/admin/FoodFormModal';
 import { RestaurantFormModal } from '@/components/admin/RestaurantFormModal';
 import { UserRoleModal } from '@/components/admin/UserRoleModal';
@@ -37,6 +40,7 @@ export default function AdminScreen() {
     orders,
     addMenuItem,
     updateMenuItem,
+    setOpeningHours,
     deleteMenuItem,
     addRestaurant,
     updateRestaurant,
@@ -75,6 +79,8 @@ export default function AdminScreen() {
   const [restaurantModalVisible, setRestaurantModalVisible] = useState(false);
   const [userModalVisible, setUserModalVisible] = useState(false);
   const [editingFood, setEditingFood] = useState<MenuItem | null>(null);
+  const [hoursFor, setHoursFor] = useState<string | null>(null);
+  const hoursRestaurant = hoursFor ? restaurants.find((r) => r.id === hoursFor) : undefined;
   const [editingRestaurant, setEditingRestaurant] = useState<Restaurant | null>(null);
   const [editingUser, setEditingUser] = useState<Profile | null>(null);
 
@@ -162,6 +168,7 @@ export default function AdminScreen() {
           discountApplied: o.discount_applied ?? undefined,
           promoCodeUsed: o.promo_code_used ?? undefined,
           paymentMethod: o.payment_method ?? undefined,
+          scheduledFor: o.scheduled_for ?? undefined,
         })));
       }
     } catch (e) {
@@ -295,9 +302,15 @@ export default function AdminScreen() {
   };
 
   const handleFoodSave = (dish: Omit<MenuItem, 'id'>, id?: string) => {
-    if (id) updateMenuItem({ ...dish, id });
+    // keep fields the form doesn't edit (like sold out)
+    if (id) updateMenuItem({ ...(editingFood ?? {}), ...dish, id } as MenuItem);
     else addMenuItem(dish);
     setFoodModalVisible(false);
+  };
+
+  const toggleSoldOut = (item: MenuItem) => {
+    haptics.medium();
+    updateMenuItem({ ...item, isAvailable: item.isAvailable === false });
   };
 
   // Delete Food item
@@ -434,6 +447,13 @@ export default function AdminScreen() {
               </View>
             </View>
 
+            {item.scheduledFor ? (
+              <View style={[s.address, { backgroundColor: colors.primaryLight, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+                <Ionicons name="calendar" size={14} color={colors.primary} />
+                <Text style={[type.smallBold, { color: colors.primary }]}>{t('hours.scheduledFor', { when: formatWhen(item.scheduledFor, t) })}</Text>
+              </View>
+            ) : null}
+
             <View style={{ gap: 2 }}>
               {item.items.map((line, i) => (
                 <Text key={i} style={[type.body, { color: colors.foreground }]}>{line}</Text>
@@ -507,6 +527,23 @@ export default function AdminScreen() {
                 </View>
               ) : null}
             </View>
+            <Pressable
+              onPress={() => toggleSoldOut(item)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: item.isAvailable !== false }}
+              accessibilityLabel={`${item.name}: ${item.isAvailable === false ? t('restaurant.soldOut') : t('admin.available')}`}
+              style={[
+                s.stockPill,
+                item.isAvailable === false
+                  ? { backgroundColor: colors.surfaceAlt }
+                  : { backgroundColor: colors.successLight },
+              ]}
+            >
+              <View style={[s.stockDot, { backgroundColor: item.isAvailable === false ? colors.mutedForeground : colors.success }]} />
+              <Text style={[s.stockText, { color: item.isAvailable === false ? colors.mutedForeground : colors.success }]}>
+                {item.isAvailable === false ? t('restaurant.soldOut') : t('admin.available')}
+              </Text>
+            </Pressable>
             <RowActions onEdit={() => openEditFood(item)} onDelete={() => handleFoodDelete(item.id)} />
           </View>
         );
@@ -536,6 +573,7 @@ export default function AdminScreen() {
               {t('admin.feeAndMin', { fee: '€' + item.deliveryFee.toFixed(2), min: '€' + item.minOrder.toFixed(2) })}
             </Text>
           </View>
+          <IconButton icon="time-outline" size={34} onPress={() => { haptics.light(); setHoursFor(item.id); }} accessibilityLabel={`${t('hours.title')} · ${item.name}`} />
           <RowActions onEdit={() => openEditRest(item)} onDelete={() => handleRestDelete(item.id)} />
         </View>
       )}
@@ -614,6 +652,17 @@ export default function AdminScreen() {
             </Text>
           </View>
         </View>
+        {isRestAdmin && activeRestaurantId ? (
+          <IconButton
+            icon="time-outline"
+            size={38}
+            onPress={() => {
+              haptics.light();
+              setHoursFor(activeRestaurantId);
+            }}
+            accessibilityLabel={t('hours.title')}
+          />
+        ) : null}
         <IconButton
           icon="refresh"
           size={38}
@@ -649,6 +698,13 @@ export default function AdminScreen() {
         </View>
       )}
 
+      {/* Staff: get a ping for every new order */}
+      {(isRestAdmin || isEmployee) && session ? (
+        <View style={{ paddingHorizontal: space.md }}>
+          <PushSettingRow label={t('push.staffAlerts')} hideWhenOn />
+        </View>
+      ) : null}
+
       {/* Tabs */}
       {!isEmployee && (
         <View style={[s.segment, { backgroundColor: colors.surfaceAlt }]}>
@@ -676,6 +732,21 @@ export default function AdminScreen() {
         {activeTab === 'users' && isSuperAdmin && renderUsers()}
       </View>
 
+      <HoursFormModal
+        visible={!!hoursFor}
+        restaurantName={hoursRestaurant?.name ?? ''}
+        hours={hoursRestaurant?.openingHours}
+        onClose={() => setHoursFor(null)}
+        onSave={async (hours) => {
+          if (!hoursFor) return;
+          const { error } = await setOpeningHours(hoursFor, hours);
+          if (error) Alert.alert(t('common.error'), error);
+          else {
+            haptics.notificationSuccess();
+            setHoursFor(null);
+          }
+        }}
+      />
       <FoodFormModal
         visible={foodModalVisible}
         item={editingFood}
@@ -728,6 +799,9 @@ const s = StyleSheet.create({
   rowActions: { flexDirection: 'row', gap: 6 },
   miniTag: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, marginTop: 2 },
   miniTagText: { fontSize: 10, fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 0.3 },
+  stockPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 28, borderRadius: radius.pill },
+  stockDot: { width: 7, height: 7, borderRadius: 4 },
+  stockText: { fontSize: 11, fontFamily: font.bold },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 18, fontFamily: font.bold },
   userMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },

@@ -64,7 +64,7 @@ export function RushRoulette({ visible, onClose }: { visible: boolean; onClose: 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const pool = useMemo(() => {
-    const list = menuItems.filter((m) => matchesMood(m, restaurants.find((r) => r.id === m.restaurantId), mood));
+    const list = menuItems.filter((m) => m.isAvailable !== false && matchesMood(m, restaurants.find((r) => r.id === m.restaurantId), mood));
     // Shuffle so every spin feels fresh
     return [...list].sort(() => Math.random() - 0.5);
   }, [menuItems, restaurants, mood]);

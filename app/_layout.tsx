@@ -23,6 +23,7 @@ import { useColors } from '@/hooks/useColors';
 import { Colors } from '@/constants/colors';
 import { NotificationProvider, useNotification } from '@/context/NotificationContext';
 import { haptics } from '@/lib/haptics';
+import { onPushOpened } from '@/lib/push';
 import { setPendingRoute } from '@/lib/pendingRoute';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -46,13 +47,16 @@ function AppContent() {
   const { showNotification } = useNotification();
   const prevOrdersRef = useRef<any[]>([]);
 
+  // Phone notifications: tapping one opens the order it's about
+  useEffect(() => onPushOpened((url) => router.push(url as any)), []);
+
   // Auth gate: redirect unauthenticated non-guest users to the auth screen
   useEffect(() => {
     if (authLoading) return;
     const inAuthScreen = segments[0] === 'auth';
     if (!session && !isGuestMode && !inAuthScreen) {
-      // Shared group links should survive the sign-in detour
-      if (segments[0] === 'group' && typeof window !== 'undefined' && window.location?.pathname) {
+      // Shared group links and tapped order notifications survive the sign-in detour
+      if ((segments[0] === 'group' || segments[0] === 'orders') && typeof window !== 'undefined' && window.location?.pathname) {
         setPendingRoute(window.location.pathname);
       }
       router.replace('/auth');
@@ -109,6 +113,7 @@ function AppContent() {
         <Stack.Screen name="profile/payment" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/help" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile/legal" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="profile/invite" options={{ animation: 'slide_from_right' }} />
       </Stack>
       {Platform.OS === 'web' && <AlertHost />}
     </KeyboardProvider>

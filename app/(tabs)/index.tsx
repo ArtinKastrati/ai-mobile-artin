@@ -23,6 +23,15 @@ import { CartButton } from '@/components/CartButton';
 import { CartSheet } from '@/components/CartSheet';
 import { RushRoulette } from '@/components/RushRoulette';
 import { RouletteMark } from '@/components/RouletteMark';
+import { useNow } from '@/hooks/useNow';
+import { RatePrompt } from '@/components/RatePrompt';
+import { UsualCard } from '@/components/UsualCard';
+import { isOpenAt } from '@/lib/hours';
+
+/** Open restaurants first, closed ones after; otherwise keeps the order. */
+function openFirst(list: Restaurant[], now: Date): Restaurant[] {
+  return [...list].sort((a, b) => Number(!isOpenAt(a.openingHours, now)) - Number(!isOpenAt(b.openingHours, now)));
+}
 import { PressableScale } from '@/components/ui/PressableScale';
 import { IconButton } from '@/components/ui/IconButton';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -90,6 +99,8 @@ export default function HomeScreen() {
     return tiles;
   }, [restaurants, t]);
 
+  const now = useNow();
+
   // ── Rails (only shown when they have at least 2 places)
   const rails = useMemo(() => {
     const byRating = (a: Restaurant, b: Restaurant) => b.rating - a.rating;
@@ -111,15 +122,20 @@ export default function HomeScreen() {
         items: restaurants.filter((r) => r.reviewCount > 0 && r.rating >= 4.5).sort(byRating),
       },
     ];
-    return list.filter((r) => r.items.length >= 2);
-  }, [restaurants, t]);
+    // open places first; the sort keeps each rail's own order otherwise
+    return list
+      .filter((r) => r.items.length >= 2)
+      .map((r) => ({ ...r, items: openFirst(r.items, now) }));
+  }, [restaurants, t, now]);
 
-  const filtered =
+  const filtered = openFirst(
     selectedCategory === 'all'
       ? restaurants
       : selectedCategory === 'favorites'
       ? restaurants.filter((r) => favorites.includes(r.id))
-      : restaurants.filter((r) => r.categories.includes(selectedCategory));
+      : restaurants.filter((r) => r.categories.includes(selectedCategory)),
+    now
+  );
 
   const PROMOS: { id: string; code: 'FAST20' | 'FREE' | null; title: string; desc: string; colors: [string, string]; icon: IconName }[] = [
     { id: '1', code: 'FAST20', title: t('home.promos.fast20Title'), desc: t('home.promos.fast20Desc'), colors: ['#F4511E', '#FF8A3D'], icon: 'pricetag' },
@@ -346,6 +362,12 @@ export default function HomeScreen() {
             );
           }}
         />
+
+        {/* One tap to the order they always get */}
+        {selectedCategory === 'all' && <UsualCard />}
+
+        {/* After a delivery: ask for stars */}
+        {selectedCategory === 'all' && <RatePrompt />}
 
         {/* Rush Roulette */}
         {selectedCategory === 'all' && (

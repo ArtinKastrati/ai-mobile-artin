@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Restaurant, MenuItem, RESTAURANTS, MENU_ITEMS } from '@/data/mockData';
+import { Restaurant, MenuItem, OpeningHours, RESTAURANTS, MENU_ITEMS } from '@/data/mockData';
 import { UserRole } from './AuthContext';
 import { SelectedModifier } from './CartContext';
 import { supabase } from '@/lib/supabase';
@@ -53,6 +53,8 @@ export type Order = {
   discountApplied?: number;
   promoCodeUsed?: string;
   paymentMethod?: string;
+  /** ISO time the customer asked for delivery; undefined = as soon as possible. */
+  scheduledFor?: string;
 };
 
 const DEFAULT_REVIEWS: Review[] = [
@@ -84,6 +86,7 @@ function mapDbRestaurant(r: any): Restaurant {
     featured: r.featured ?? false,
     priceRange: r.price_range,
     description: r.description,
+    openingHours: r.opening_hours ?? undefined,
   };
 }
 
@@ -98,6 +101,7 @@ function mapDbMenuItem(m: any): MenuItem {
     category: m.category,
     popular: m.popular ?? false,
     modifierGroups: m.modifier_groups ?? undefined,
+    isAvailable: m.is_available ?? true,
   };
 }
 
@@ -117,6 +121,7 @@ function mapDbOrder(o: any): Order {
     discountApplied: o.discount_applied ?? undefined,
     promoCodeUsed: o.promo_code_used ?? undefined,
     paymentMethod: o.payment_method ?? undefined,
+    scheduledFor: o.scheduled_for ?? undefined,
   };
 }
 
@@ -167,6 +172,7 @@ function menuItemToRow(m: MenuItem) {
     category: m.category,
     popular: m.popular ?? false,
     modifier_groups: m.modifierGroups ?? null,
+    is_available: m.isAvailable ?? true,
   };
 }
 
@@ -192,6 +198,7 @@ interface DataContextType {
   addRestaurant: (restaurant: Omit<Restaurant, 'id'>) => Promise<Result>;
   updateRestaurant: (restaurant: Restaurant) => Promise<Result>;
   deleteRestaurant: (id: string) => Promise<Result>;
+  setOpeningHours: (restaurantId: string, hours: OpeningHours | null) => Promise<Result>;
   addOrder: (
     restaurantId: string,
     items: string[],
@@ -201,7 +208,8 @@ interface DataContextType {
     discountApplied?: number,
     promoCodeUsed?: string,
     paymentMethod?: string,
-    itemsRaw?: OrderItemRecord[]
+    itemsRaw?: OrderItemRecord[],
+    scheduledFor?: string
   ) => Promise<Result & { orderId?: string }>;
   updateOrderStatus: (id: string, status: Order['status']) => Promise<Result>;
   toggleFavorite: (restaurantId: string) => void;
@@ -344,6 +352,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
   }, [liveUserId]);
 
+  // ── Live menu changes (e.g. a dish marked sold out) ─────────────────────────
+  useEffect(() => {
+    const channel = supabase
+      .channel('menu-items')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'menu_items' }, (payload: any) => {
+        const changed = mapDbMenuItem(payload.new);
+        setMenuItems((prev) => prev.map((m) => (m.id === changed.id ? changed : m)));
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   // ── Initial load + manual refresh ───────────────────────────────────────────
 
   const loadData = useCallback(async () => {
@@ -432,6 +454,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return report(error);
   };
 
+  // Hours go through their own database function so restaurant managers can
+  // set them too (see supabase/launch-features.sql).
+  const setOpeningHours = async (restaurantId: string, hours: OpeningHours | null) => {
+    const { error } = await supabase.rpc('set_opening_hours', { p_restaurant_id: restaurantId, p_hours: hours });
+    if (!error) {
+      setRestaurants((prev) => prev.map((r) => (r.id === restaurantId ? { ...r, openingHours: hours ?? undefined } : r)));
+    }
+    return report(error);
+  };
+
   const updateRestaurant = async (restaurant: Restaurant) => {
     // rating / review_count are maintained by the database from real reviews
     const { error } = await supabase.from('restaurants').update(restaurantToRow(restaurant)).eq('id', restaurant.id);
@@ -460,7 +492,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     discountApplied?: number,
     promoCodeUsed?: string,
     paymentMethod?: string,
-    itemsRaw?: OrderItemRecord[]
+    itemsRaw?: OrderItemRecord[],
+    scheduledFor?: string
   ): Promise<Result & { orderId?: string }> => {
     const userId = await getCurrentUserId();
     if (!userId) return { error: 'You need to be signed in to place an order.' };
@@ -483,9 +516,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       discountApplied,
       promoCodeUsed,
       paymentMethod,
+      scheduledFor,
     };
 
     const { error } = await supabase.from('orders').insert({
+      ...(scheduledFor ? { scheduled_for: scheduledFor } : {}),
       id: newOrder.id,
       user_id: userId,
       restaurant_id: newOrder.restaurantId,
@@ -728,6 +763,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       deleteMenuItem,
       addRestaurant,
       updateRestaurant,
+      setOpeningHours,
       deleteRestaurant,
       addOrder,
       updateOrderStatus,

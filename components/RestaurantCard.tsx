@@ -9,6 +9,7 @@ import { Restaurant } from '@/data/mockData';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
+import { useOpenStatus } from '@/hooks/useOpenStatus';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { radius, space, type, font } from '@/constants/theme';
 
@@ -30,13 +31,14 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
   const isFavorite = favorites.includes(restaurant.id);
   const free = restaurant.deliveryFee === 0;
   const hasRating = restaurant.reviewCount > 0;
+  const openNow = useOpenStatus(restaurant.openingHours);
 
   return (
     <PressableScale
       onPress={onPress}
       scaleTo={0.98}
       // No button role here: the favourite button inside would nest a <button> on web.
-      accessibilityLabel={restaurant.name}
+      accessibilityLabel={openNow.open ? restaurant.name : `${restaurant.name}, ${openNow.label}`}
       style={[styles.card, featured ? styles.rail : styles.full]}
     >
       <View style={[styles.imageWrap, { backgroundColor: colors.surfaceAlt }, featured ? styles.railImage : styles.fullImage]}>
@@ -46,8 +48,9 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
           contentFit="cover"
           transition={250}
         />
+        {!openNow.open && <View style={[StyleSheet.absoluteFill, styles.closedShade]} />}
 
-        {free && (
+        {free && openNow.open && (
           <View style={[styles.badge, { backgroundColor: colors.success }]}>
             <Ionicons name="bicycle" size={12} color="#fff" />
             <Text style={styles.badgeText}>{t('restaurant.freeDelivery')}</Text>
@@ -68,9 +71,16 @@ export function RestaurantCard({ restaurant, onPress, featured }: Props) {
           <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={17} color={isFavorite ? colors.primary : colors.foreground} />
         </Pressable>
 
-        <View style={[styles.timeChip, { backgroundColor: colors.card }]}>
-          <Text style={[styles.timeText, { color: colors.foreground }]}>{restaurant.deliveryTime}</Text>
-        </View>
+        {openNow.open ? (
+          <View style={[styles.timeChip, { backgroundColor: colors.card }]}>
+            <Text style={[styles.timeText, { color: colors.foreground }]}>{restaurant.deliveryTime}</Text>
+          </View>
+        ) : (
+          <View style={[styles.timeChip, styles.closedChip]}>
+            <Ionicons name="moon" size={12} color="#fff" />
+            <Text style={[styles.timeText, { color: '#fff' }]} numberOfLines={1}>{openNow.label}</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.info}>
@@ -139,6 +149,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   timeText: { fontSize: 12, fontFamily: font.bold },
+  closedShade: { backgroundColor: 'rgba(0,0,0,0.42)' },
+  closedChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(20,14,12,0.82)', maxWidth: '80%' },
   info: { paddingTop: 10, paddingHorizontal: 2, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   name: { flex: 1 },

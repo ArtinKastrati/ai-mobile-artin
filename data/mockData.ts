@@ -18,7 +18,12 @@ export type Restaurant = {
   featured?: boolean;
   priceRange: '$' | '$$' | '$$$';
   description: string;
+  /** Weekday ('0' = Sunday) → open/close "HH:MM". Missing day = closed. Undefined = always open. */
+  openingHours?: OpeningHours;
 };
+
+export type DayHours = { open: string; close: string };
+export type OpeningHours = Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', DayHours>>;
 
 export type OptionChoice = { name: string; price: number };
 
@@ -39,6 +44,8 @@ export type MenuItem = {
   category: string;
   popular?: boolean;
   modifierGroups?: ModifierGroup[];
+  /** false while the restaurant has marked it sold out. */
+  isAvailable?: boolean;
 };
 
 export const CATEGORIES: Category[] = [

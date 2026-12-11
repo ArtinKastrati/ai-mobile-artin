@@ -12,6 +12,7 @@ import { orderStatusLook, isActiveOrder } from '@/lib/orderStatus';
 import { useData, Order } from '@/context/DataContext';
 import { useCart } from '@/context/CartContext';
 import { haptics } from '@/lib/haptics';
+import { formatWhen } from '@/hooks/useOpenStatus';
 import { ReviewModal } from '@/components/ReviewModal';
 import { useAuth } from '@/context/AuthContext';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -48,7 +49,11 @@ function ActiveOrderCard({ order }: { order: Order }) {
           <Ionicons name={look.icon} size={13} color={look.color} />
           <Text style={[styles.badgeText, { color: look.color }]}>{t(look.labelKey)}</Text>
         </View>
-        {restaurant ? <Text style={[type.small, { color: colors.mutedForeground }]}>{restaurant.deliveryTime}</Text> : null}
+        {order.scheduledFor ? (
+          <Text style={[type.smallBold, { color: colors.primary }]}>{t('hours.scheduledFor', { when: formatWhen(order.scheduledFor, t) })}</Text>
+        ) : restaurant ? (
+          <Text style={[type.small, { color: colors.mutedForeground }]}>{restaurant.deliveryTime}</Text>
+        ) : null}
       </View>
       <View style={styles.progress}>
         {[0, 1, 2, 3].map((i) => (

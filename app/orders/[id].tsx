@@ -12,6 +12,7 @@ import { orderStatusLook, isActiveOrder } from '@/lib/orderStatus';
 import { sizedImage } from '@/lib/image';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
+import { formatWhen } from '@/hooks/useOpenStatus';
 import { ReviewModal } from '@/components/ReviewModal';
 import { useAuth } from '@/context/AuthContext';
 import { goBack } from '@/lib/navigation';
@@ -108,8 +109,12 @@ export default function OrderTrackingScreen() {
           <Text style={[type.body, { color: colors.mutedForeground, textAlign: 'center' }]}>{statusDesc}</Text>
           {active && restaurant ? (
             <View style={[styles.eta, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="time-outline" size={15} color={colors.foreground} />
-              <Text style={[type.smallBold, { color: colors.foreground }]}>{t('orders.eta', { time: restaurant.deliveryTime })}</Text>
+              <Ionicons name={order.scheduledFor ? 'calendar-outline' : 'time-outline'} size={15} color={colors.foreground} />
+              <Text style={[type.smallBold, { color: colors.foreground }]}>
+                {order.scheduledFor
+                  ? t('hours.scheduledFor', { when: formatWhen(order.scheduledFor, t) })
+                  : t('orders.eta', { time: restaurant.deliveryTime })}
+              </Text>
             </View>
           ) : null}
 

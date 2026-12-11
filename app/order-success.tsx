@@ -16,6 +16,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { usePreferences } from '@/context/PreferencesContext';
+import { formatWhen } from '@/hooks/useOpenStatus';
+import { formatKosovoTime } from '@/lib/hours';
+import { PushPrompt } from '@/components/PushPrompt';
 import { useData } from '@/context/DataContext';
 import { haptics } from '@/lib/haptics';
 import { sizedImage } from '@/lib/image';
@@ -103,12 +106,26 @@ export default function OrderSuccessScreen() {
 
           <View style={styles.arrival}>
             <Text style={[type.label, { color: colors.mutedForeground }]}>{t('celebrate.arriving')}</Text>
-            <Text style={[styles.time, { color: colors.foreground }]}>{time}</Text>
-            <View style={[styles.countdown, { backgroundColor: colors.primaryLight }]}>
-              <Ionicons name="timer-outline" size={15} color={colors.primary} />
-              <Text style={[styles.countdownText, { color: colors.primary }]}>{countdown}</Text>
-              <Text style={[type.caption, { color: colors.primary }]}>· {t('celebrate.inMinutes', { min: String(minMin), max: String(maxMin) })}</Text>
-            </View>
+            {order?.scheduledFor ? (
+              <>
+                <Text style={[styles.time, { color: colors.foreground }]}>{formatKosovoTime(new Date(order.scheduledFor))}</Text>
+                <View style={[styles.countdown, { backgroundColor: colors.primaryLight }]}>
+                  <Ionicons name="calendar-outline" size={15} color={colors.primary} />
+                  <Text style={[type.smallBold, { color: colors.primary }]}>
+                    {t('hours.scheduledFor', { when: formatWhen(order.scheduledFor, t) })}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.time, { color: colors.foreground }]}>{time}</Text>
+                <View style={[styles.countdown, { backgroundColor: colors.primaryLight }]}>
+                  <Ionicons name="timer-outline" size={15} color={colors.primary} />
+                  <Text style={[styles.countdownText, { color: colors.primary }]}>{countdown}</Text>
+                  <Text style={[type.caption, { color: colors.primary }]}>· {t('celebrate.inMinutes', { min: String(minMin), max: String(maxMin) })}</Text>
+                </View>
+              </>
+            )}
           </View>
 
           {/* Perforated tear line */}
@@ -132,6 +149,9 @@ export default function OrderSuccessScreen() {
           ) : null}
         </Animated.View>
 
+        <View style={styles.pushWrap}>
+          <PushPrompt />
+        </View>
         <PressableScale
           onPress={() => {
             haptics.medium();
@@ -161,6 +181,7 @@ export default function OrderSuccessScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  pushWrap: { alignSelf: 'stretch', marginBottom: space.sm },
   content: { alignItems: 'center', paddingHorizontal: space.lg },
   checkWrap: { width: 120, height: 120, alignItems: 'center', justifyContent: 'center', marginBottom: space.md },
   ring: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: '#fff' },

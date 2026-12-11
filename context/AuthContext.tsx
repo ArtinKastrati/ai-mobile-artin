@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Session, User } from '@supabase/supabase-js';
+import { Alert } from '@/lib/alert';
+import { redeemReferral, takePendingReferral } from '@/lib/referral';
+import { usePreferences } from '@/context/PreferencesContext';
+import { disablePush } from '@/lib/push';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 
@@ -38,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuestMode, setIsGuestModeState] = useState(false);
+  const { t } = usePreferences();
 
   const setGuestMode = (value: boolean) => {
     setIsGuestModeState(value);
@@ -99,6 +104,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (session && isGuestMode) setGuestMode(false);
   }, [session, isGuestMode]);
 
+  // An invite code from sign-up or an invite link is used once signed in.
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    takePendingReferral().then(async (code) => {
+      if (!code) return;
+      const result = await redeemReferral(code);
+      if (result === 'ok') Alert.alert(t('invite.welcomeTitle'), t('invite.welcomeBody'));
+    });
+  }, [userId]);
+
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error: error?.message ?? null };
@@ -122,6 +138,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    // this device stops getting the signed-out account's notifications
+    await disablePush().catch(() => {});
     await supabase.auth.signOut();
     setProfile(null);
     setGuestMode(false);

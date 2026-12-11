@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-n
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
@@ -324,7 +324,8 @@ export default function ProfileScreen() {
       <Group title={t('profile.account')}>
         <MenuItem icon="person-outline" label={t('profile.editProfile')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/edit')); }} />
         <MenuItem icon="location-outline" label={t('profile.savedAddresses')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/addresses')); }} />
-        <MenuItem icon="card-outline" label={t('profile.paymentMethods')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/payment')); }} last />
+        <MenuItem icon="card-outline" label={t('profile.paymentMethods')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/payment')); }} />
+        <MenuItem icon="gift-outline" label={t('invite.menu')} value={t('invite.menuValue')} onPress={() => { haptics.light(); requireAuth(() => router.push('/profile/invite' as Href)); }} last />
       </Group>
 
       <Group title={t('profile.preferences')}>

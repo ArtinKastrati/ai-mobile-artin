@@ -31,9 +31,11 @@ export function FoodItemCard({ item, restaurant, last }: Props) {
   const [sheetVisible, setSheetVisible] = useState(false);
 
   const hasModifiers = !!item.modifierGroups && item.modifierGroups.length > 0;
+  const soldOut = item.isAvailable === false;
   const inBasket = items.filter((i) => i.menuItem.id === item.id).reduce((sum, i) => sum + i.quantity, 0);
 
   const openSheet = () => {
+    if (soldOut) return;
     haptics.light();
     setSheetVisible(true);
   };
@@ -66,11 +68,12 @@ export function FoodItemCard({ item, restaurant, last }: Props) {
     <>
       <PressableScale
         onPress={openSheet}
+        disabled={soldOut}
         scaleTo={0.985}
-        accessibilityLabel={`${item.name}, €${item.price.toFixed(2)}`}
+        accessibilityLabel={`${item.name}, €${item.price.toFixed(2)}${soldOut ? `, ${t('restaurant.soldOut')}` : ''}`}
         style={[styles.row, !last && { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
       >
-        <View style={styles.text}>
+        <View style={[styles.text, soldOut && styles.faded]}>
           {inBasket > 0 && (
             <View style={[styles.countTag, { backgroundColor: colors.primary }]}>
               <Text style={styles.countText}>{inBasket}×</Text>
@@ -86,7 +89,11 @@ export function FoodItemCard({ item, restaurant, last }: Props) {
           ) : null}
           <View style={styles.priceRow}>
             <Text style={[type.bodyBold, { color: colors.foreground }]}>€{item.price.toFixed(2)}</Text>
-            {item.popular && (
+            {soldOut ? (
+              <View style={[styles.popular, { backgroundColor: colors.surfaceAlt }]}>
+                <Text style={[styles.popularText, { color: colors.mutedForeground }]}>{t('restaurant.soldOut')}</Text>
+              </View>
+            ) : item.popular && (
               <View style={[styles.popular, { backgroundColor: colors.primaryLight }]}>
                 <Ionicons name="flame" size={11} color={colors.primary} />
                 <Text style={[styles.popularText, { color: colors.primary }]}>{t('restaurant.popular')}</Text>
@@ -96,9 +103,10 @@ export function FoodItemCard({ item, restaurant, last }: Props) {
         </View>
 
         <View>
-          <View style={[styles.imageWrap, { backgroundColor: colors.surfaceAlt }]}>
+          <View style={[styles.imageWrap, { backgroundColor: colors.surfaceAlt }, soldOut && styles.faded]}>
             <Image source={{ uri: sizedImage(item.imageUrl, 100) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
           </View>
+          {!soldOut && (
           <Pressable
             onPress={(e) => {
               e.stopPropagation?.();
@@ -111,6 +119,7 @@ export function FoodItemCard({ item, restaurant, last }: Props) {
           >
             <Ionicons name="add" size={20} color={colors.primary} />
           </Pressable>
+          )}
         </View>
       </PressableScale>
 
@@ -120,6 +129,7 @@ export function FoodItemCard({ item, restaurant, last }: Props) {
 }
 
 const styles = StyleSheet.create({
+  faded: { opacity: 0.45 },
   row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md },
   text: { flex: 1, gap: 4, justifyContent: 'center' },
   countTag: { alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, marginBottom: 2 },

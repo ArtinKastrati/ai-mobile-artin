@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Alert } from '@/lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { setPendingReferral } from '@/lib/referral';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { usePreferences } from '@/context/PreferencesContext';
@@ -27,7 +28,16 @@ export default function AuthScreen() {
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | null>(null);
+  const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | 'invite' | null>(null);
+  // An invite link (/auth?ref=CODE) opens sign-up with the code filled in
+  const { ref } = useLocalSearchParams<{ ref?: string }>();
+  const [inviteCode, setInviteCode] = useState(typeof ref === 'string' ? ref.toUpperCase().slice(0, 6) : '');
+  useEffect(() => {
+    if (typeof ref === 'string' && ref) {
+      setMode('signup');
+      setInviteCode(ref.toUpperCase().slice(0, 6));
+    }
+  }, [ref]);
 
   const topPadding = Platform.OS === 'web' ? 12 : insets.top;
   const { restaurants } = useData();
@@ -68,6 +78,8 @@ export default function AuthScreen() {
           setLoading(false);
           return;
         }
+        // used as soon as the new account is signed in (see AuthContext)
+        await setPendingReferral(inviteCode || null);
         const { error } = await signUp(email, password, fullName);
         if (error) {
           Alert.alert(t('auth.signUpFailed'), friendlyError(error));
@@ -91,7 +103,7 @@ export default function AuthScreen() {
   };
 
   const field = (
-    key: 'name' | 'email' | 'password',
+    key: 'name' | 'email' | 'password' | 'invite',
     icon: React.ComponentProps<typeof Ionicons>['name'],
     input: React.ReactNode,
     trailing?: React.ReactNode
@@ -224,6 +236,25 @@ export default function AuthScreen() {
                 <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.mutedForeground} />
               </Pressable>
             )}
+
+            {mode === 'signup' &&
+              field(
+                'invite',
+                'gift-outline',
+                <TextInput
+                  style={[styles.input, { color: colors.foreground }]}
+                  placeholder={t('invite.codeOptional')}
+                  placeholderTextColor={colors.muted}
+                  value={inviteCode}
+                  onChangeText={(v) => setInviteCode(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={6}
+                  onFocus={() => setFocusedField('invite')}
+                  onBlur={() => setFocusedField(null)}
+                />,
+                inviteCode ? <Text style={[type.caption, { color: colors.success }]}>{t('invite.freeDeliveryShort')}</Text> : undefined
+              )}
 
             <PressableScale
               onPress={handleSubmit}

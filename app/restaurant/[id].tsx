@@ -20,6 +20,8 @@ import { haptics } from '@/lib/haptics';
 import { useAuth } from '@/context/AuthContext';
 import { Alert } from '@/lib/alert';
 import { goBack } from '@/lib/navigation';
+import { useOpenStatus } from '@/hooks/useOpenStatus';
+import { kosovoTime } from '@/lib/hours';
 import { font, radius, space, type } from '@/constants/theme';
 
 const HERO_HEIGHT = 260;
@@ -35,6 +37,7 @@ export default function RestaurantScreen() {
   const [cartVisible, setCartVisible] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [stickyVisible, setStickyVisible] = useState(false);
+  const [hoursOpen, setHoursOpen] = useState(false);
   const chipsYJs = useRef(9999);
 
   const scrollRef = useRef<Animated.ScrollView>(null);
@@ -46,6 +49,7 @@ export default function RestaurantScreen() {
   const scrollY = useSharedValue(0);
 
   const restaurant = restaurants.find((r) => r.id === id);
+  const openNow = useOpenStatus(restaurant?.openingHours);
   const items = useMemo(() => menuItems.filter((m) => m.restaurantId === id), [menuItems, id]);
   const restaurantReviews = reviews.filter((r) => r.restaurantId === id);
   const canDeleteReviews = !!session && role === 'admin';
@@ -231,6 +235,45 @@ export default function RestaurantScreen() {
               <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>{t('restaurant.deliveryLabel')}</Text>
             </View>
           </View>
+
+          {restaurant.openingHours ? (
+            <Pressable
+              onPress={() => setHoursOpen((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: hoursOpen }}
+              style={[
+                styles.hoursRow,
+                !openNow.open && { backgroundColor: colors.primaryLight, paddingHorizontal: space.sm, paddingVertical: 10, borderRadius: radius.md },
+              ]}
+            >
+              <View style={[styles.hoursDot, { backgroundColor: openNow.open ? (openNow.closingSoon ? colors.warning : colors.success) : colors.primary }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[type.smallBold, { color: openNow.open ? colors.foreground : colors.primary }]}>
+                  {openNow.open ? openNow.label : `${t('hours.closedNow')} · ${openNow.label}`}
+                </Text>
+                {!openNow.open && (
+                  <Text style={[type.caption, { color: colors.mutedForeground }]}>{t('hours.scheduleHint')}</Text>
+                )}
+              </View>
+              <Ionicons name={hoursOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.mutedForeground} />
+            </Pressable>
+          ) : null}
+          {restaurant.openingHours && hoursOpen ? (
+            <View style={[styles.hoursTable, { borderColor: colors.border }]}>
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+                const h = restaurant.openingHours?.[String(d) as '0'];
+                const isToday = kosovoTime(new Date()).dow === d;
+                return (
+                  <View key={d} style={styles.hoursLine}>
+                    <Text style={[isToday ? type.smallBold : type.small, { color: colors.foreground }]}>{t(`hours.dayLong${d}`)}</Text>
+                    <Text style={[isToday ? type.smallBold : type.small, { color: h ? colors.foreground : colors.mutedForeground }]}>
+                      {h ? `${h.open} – ${h.close}` : t('hours.closedDay')}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
 
           <View style={styles.metaRow}>
             <Ionicons name="bag-handle-outline" size={15} color={colors.mutedForeground} />
@@ -421,6 +464,10 @@ const styles = StyleSheet.create({
   statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statDivider: { width: 1, height: 28 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
+  hoursRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: space.sm },
+  hoursDot: { width: 8, height: 8, borderRadius: 4 },
+  hoursTable: { marginTop: space.xs, paddingVertical: 6, paddingHorizontal: space.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, gap: 4 },
+  hoursLine: { flexDirection: 'row', justifyContent: 'space-between' },
   groupBtn: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg, marginTop: space.md },
   groupIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   chips: { paddingHorizontal: space.md, gap: space.xs, alignItems: 'center', height: 52 },

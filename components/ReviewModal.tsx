@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -22,16 +22,21 @@ type Props = {
   orderId: string;
   restaurantId: string;
   restaurantName: string;
+  /** Stars already picked (e.g. from the rate-your-order card). */
+  initialRating?: number;
 };
 
-export function ReviewModal({ visible, onClose, orderId, restaurantId, restaurantName }: Props) {
+export function ReviewModal({ visible, onClose, orderId, restaurantId, restaurantName, initialRating }: Props) {
   const colors = useColors();
   const { t } = usePreferences();
   const insets = useSafeAreaInsets();
   const { submitReview, markOrderReviewed } = useData();
 
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(initialRating ?? 5);
   const [comment, setComment] = useState('');
+  useEffect(() => {
+    if (visible && initialRating) setRating(initialRating);
+  }, [visible, initialRating]);
   const [focused, setFocused] = useState(false);
 
   const handleSubmit = async () => {

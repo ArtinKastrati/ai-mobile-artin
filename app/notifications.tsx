@@ -7,6 +7,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { useNotification, SavedNotification } from '@/context/NotificationContext';
 import { haptics } from '@/lib/haptics';
 import { formatDateTime } from '@/lib/format';
+import { PushSettingRow } from '@/components/PushSettingRow';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { radius, space, type } from '@/constants/theme';
 
@@ -47,6 +48,7 @@ export default function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={<PushSettingRow />}
         renderItem={({ item, index }: { item: SavedNotification; index: number }) => (
           <View style={[styles.row, index < notifications.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
             <View style={[styles.icon, { backgroundColor: colors.primaryLight }]}>

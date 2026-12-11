@@ -12,6 +12,12 @@ import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useData } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
+import { orderErrorKey } from '@/lib/orderErrors';
+import { isOpenAt } from '@/lib/hours';
+import { WhenPicker } from '@/components/WhenPicker';
+import { fetchCreditCount } from '@/lib/referral';
+
+const CREDIT_CODE = 'FREE_DELIVERY_CREDIT';
 import { goBack } from '@/lib/navigation';
 import { markGroupOrdered } from '@/lib/groupOrders';
 import { IconButton } from '@/components/ui/IconButton';
@@ -24,12 +30,13 @@ export default function CheckoutScreen() {
   const { t } = usePreferences();
   const { promoCode: promoParam, group: groupCode } = useLocalSearchParams<{ promoCode?: string; group?: string }>();
   const { session } = useAuth();
-  const { addresses, addOrder } = useData();
-  const { items, restaurant, total, clearCart } = useCart();
+  const { addresses, addOrder, menuItems } = useData();
+  const { items, restaurant, total, clearCart, removeItem } = useCart();
 
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
+  const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [isNoteFocused, setIsNoteFocused] = useState(false);
 
   // Promo states
@@ -53,8 +60,22 @@ export default function CheckoutScreen() {
     }
   }, [promoParam]);
 
+  // Free-delivery credits from invites (checked and used up by the database)
+  const [credits, setCredits] = useState(0);
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (userId) fetchCreditCount(userId).then(setCredits).catch(() => {});
+  }, [userId]);
+  const usingCredit = appliedPromo === CREDIT_CODE;
+  const toggleCredit = () => {
+    haptics.selection();
+    setPromoError(null);
+    setAppliedPromo(usingCredit ? null : CREDIT_CODE);
+    if (!usingCredit) setPromoCode('');
+  };
+
   const deliveryFee = restaurant?.deliveryFee ?? 0;
-  const deliveryFeeFinal = appliedPromo === 'FREE' ? 0 : deliveryFee;
+  const deliveryFeeFinal = appliedPromo === 'FREE' || usingCredit ? 0 : deliveryFee;
   const discountValue = appliedPromo === 'FAST20' ? total * 0.20 : 0;
   const grandTotal = Math.max(0, total + deliveryFeeFinal - discountValue);
 
@@ -91,6 +112,23 @@ export default function CheckoutScreen() {
     const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
     if (!selectedAddress) {
       Alert.alert(t('checkout.addressRequired'), t('checkout.pleaseEnterAddress'));
+      return;
+    }
+
+    // Closed now: the order has to be scheduled for when it's open
+    if (restaurant && !scheduledFor && !isOpenAt(restaurant.openingHours, new Date())) {
+      Alert.alert(t('hours.closedNow'), t('hours.pickTime'));
+      return;
+    }
+
+    // Dishes the restaurant marked sold out after they went into the basket
+    const soldOut = items.filter((i) => menuItems.find((m) => m.id === i.menuItem.id)?.isAvailable === false);
+    if (soldOut.length > 0) {
+      soldOut.forEach((i) => removeItem(i.id));
+      Alert.alert(
+        t('checkout.soldOutTitle'),
+        t('checkout.soldOutBody', { items: [...new Set(soldOut.map((i) => i.menuItem.name))].join(', ') })
+      );
       return;
     }
 
@@ -147,12 +185,14 @@ export default function CheckoutScreen() {
       discountValue > 0 ? discountValue : undefined,
       appliedPromo || undefined,
       paymentLabel,
-      itemsRaw
+      itemsRaw,
+      scheduledFor ?? undefined
     );
 
     setLoading(false);
     if (error) {
-      Alert.alert(t('common.error'), t('checkout.orderFailed', { error }));
+      const key = orderErrorKey(error);
+      Alert.alert(t('common.error'), key ? t(key) : t('checkout.orderFailed', { error }));
       return;
     }
     // Go to the orders list first, so the emptied cart never shows a €0.00 checkout.
@@ -273,6 +313,16 @@ export default function CheckoutScreen() {
 
         <Divider />
 
+        {/* When */}
+        {restaurant && (
+          <View style={styles.section}>
+            <Text style={[type.h2, styles.sectionTitle, { color: colors.foreground }]}>{t('hours.when')}</Text>
+            <WhenPicker hours={restaurant.openingHours} deliveryTime={restaurant.deliveryTime} value={scheduledFor} onChange={setScheduledFor} />
+          </View>
+        )}
+
+        <Divider />
+
         {/* Payment */}
         <View style={styles.section}>
           <Text style={[type.h2, styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.payment')}</Text>
@@ -311,6 +361,25 @@ export default function CheckoutScreen() {
         {/* Promo code */}
         <View style={styles.section}>
           <Text style={[type.h2, styles.sectionTitle, { color: colors.foreground }]}>{t('checkout.promoCode')}</Text>
+          {credits > 0 && deliveryFee > 0 && (
+            <Pressable
+              onPress={toggleCredit}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: usingCredit }}
+              style={[styles.option, { borderColor: usingCredit ? colors.success : colors.border, backgroundColor: usingCredit ? colors.successLight : colors.background }]}
+            >
+              <View style={[styles.optionIcon, { backgroundColor: usingCredit ? colors.success : colors.successLight }]}>
+                <Ionicons name="gift" size={18} color={usingCredit ? '#fff' : colors.success} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.bodyBold, { color: colors.foreground }]}>{t('invite.useCredit')}</Text>
+                <Text style={[type.small, { color: colors.mutedForeground }]}>
+                  {credits === 1 ? t('invite.useCreditSubOne') : t('invite.useCreditSub', { count: credits })}
+                </Text>
+              </View>
+              <Ionicons name={usingCredit ? 'checkbox' : 'square-outline'} size={22} color={usingCredit ? colors.success : colors.muted} />
+            </Pressable>
+          )}
           <View style={styles.promoRow}>
             <View style={[styles.inputBox, styles.promoInput, { backgroundColor: colors.surfaceAlt, borderColor: isPromoFocused ? colors.primary : 'transparent' }]}>
               <Ionicons name="pricetag-outline" size={18} color={colors.mutedForeground} />
@@ -338,7 +407,7 @@ export default function CheckoutScreen() {
             <View style={[styles.feedback, { backgroundColor: colors.successLight }]}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
               <Text style={[type.smallBold, { color: colors.success }]}>
-                {appliedPromo === 'FAST20' ? t('checkout.fast20Applied') : t('checkout.freeApplied')}
+                {appliedPromo === 'FAST20' ? t('checkout.fast20Applied') : usingCredit ? t('invite.using') : t('checkout.freeApplied')}
               </Text>
             </View>
           ) : null}
