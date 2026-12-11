@@ -538,7 +538,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (error) return { error: error.message };
-    setOrders((prev) => [newOrder, ...prev]);
+    // the database decides the final price and order text; show what it saved
+    const { data: saved } = await supabase.from('orders').select('*').eq('id', newOrder.id).maybeSingle();
+    const stored = saved ? { ...newOrder, ...mapDbOrder(saved) } : newOrder;
+    setOrders((prev) => [stored, ...prev.filter((o) => o.id !== stored.id)]);
     return { error: null, orderId: newOrder.id };
   };
 

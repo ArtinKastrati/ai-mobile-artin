@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MenuItem, Restaurant } from '@/data/mockData';
+import { useData } from '@/context/DataContext';
 
 export type SelectedModifier = {
   groupTitle: string;
@@ -172,6 +173,42 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setRestaurant(rest);
     save(cartItems, rest);
   }, [save]);
+
+  // Keep the basket on today's menu: prices, options and delivery fee follow
+  // menu changes (the database prices orders from the menu, so the basket
+  // must show the same numbers).
+  const { menuItems, restaurants } = useData();
+  useEffect(() => {
+    if (items.length === 0 || menuItems.length === 0) return;
+    let changed = false;
+    const synced = items.map((i) => {
+      const fresh = menuItems.find((m) => m.id === i.menuItem.id);
+      if (!fresh) return i;
+      const mods = i.selectedModifiers?.map((m) => {
+        const choice = fresh.modifierGroups
+          ?.find((g) => g.title === m.groupTitle)
+          ?.choices.find((c) => c.name === m.choiceName);
+        return choice && choice.price !== m.price ? { ...m, price: choice.price } : m;
+      });
+      const same =
+        fresh.price === i.menuItem.price &&
+        fresh.name === i.menuItem.name &&
+        fresh.isAvailable === i.menuItem.isAvailable &&
+        (mods ?? []).every((m, k) => m === i.selectedModifiers?.[k]);
+      if (same) return i;
+      changed = true;
+      return { ...i, menuItem: fresh, selectedModifiers: mods };
+    });
+    const freshRest = restaurant ? restaurants.find((r) => r.id === restaurant.id) : null;
+    const restChanged = !!freshRest && freshRest.deliveryFee !== restaurant?.deliveryFee;
+    if (changed || restChanged) {
+      const nextRest = restChanged ? freshRest! : restaurant;
+      setItems(synced);
+      if (restChanged) setRestaurant(nextRest);
+      save(synced, nextRest);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuItems, restaurants]);
 
   const total = items.reduce((sum, i) => {
     const modifiersCost = i.selectedModifiers?.reduce((mSum, m) => mSum + m.price, 0) || 0;

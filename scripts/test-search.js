@@ -60,5 +60,13 @@ check('single recent order is the usual', u.findUsual([ord('1', 'r1', burger, 3)
 check('single old order is not', u.findUsual([ord('1', 'r1', burger, 40)], NOW) === null);
 check('options matter', u.orderSignature(ord('a', 'r', pizza, 0)) !== u.orderSignature(ord('b', 'r', [{ menuItemId: 'p1', quantity: 2 }], 0)));
 
+// ── Database refusal messages → friendly texts ──
+const oe = load('lib/orderErrors.ts');
+check('PRICE_CHANGED mapped', oe.orderErrorKey('PRICE_CHANGED: the price is now €6.39') === 'checkout.errorPriceChanged');
+check('PROMO_USED mapped', oe.orderErrorKey("PROMO_USED: you've already used this code") === 'checkout.errorPromoUsed');
+check('SOLD_OUT not mistaken for ITEM', oe.orderErrorKey('SOLD_OUT: a dish in this order is sold out') === 'checkout.errorSoldOut');
+check('ITEM mapped', oe.orderErrorKey("ITEM: a dish is not on this restaurant's menu") === 'checkout.errorItem');
+check('unknown error → null', oe.orderErrorKey('network down') === null);
+
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

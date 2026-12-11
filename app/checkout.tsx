@@ -16,6 +16,7 @@ import { orderErrorKey } from '@/lib/orderErrors';
 import { isOpenAt } from '@/lib/hours';
 import { WhenPicker } from '@/components/WhenPicker';
 import { fetchCreditCount } from '@/lib/referral';
+import { quoteOrder, type Quote } from '@/lib/pricing';
 
 const CREDIT_CODE = 'FREE_DELIVERY_CREDIT';
 import { goBack } from '@/lib/navigation';
@@ -30,7 +31,7 @@ export default function CheckoutScreen() {
   const { t } = usePreferences();
   const { promoCode: promoParam, group: groupCode } = useLocalSearchParams<{ promoCode?: string; group?: string }>();
   const { session } = useAuth();
-  const { addresses, addOrder, menuItems } = useData();
+  const { addresses, addOrder, menuItems, refreshData } = useData();
   const { items, restaurant, total, clearCart, removeItem } = useCart();
 
   const [selectedAddressId, setSelectedAddressId] = useState('');
@@ -51,14 +52,55 @@ export default function CheckoutScreen() {
     }
   }, [addresses]);
 
+  // What the database says the promo is worth (it decides prices)
+  const [promoQuote, setPromoQuote] = useState<Quote | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
+
+  const quoteLines = () =>
+    items.map((i) => ({
+      menuItemId: i.menuItem.id,
+      quantity: i.quantity,
+      selectedModifiers: i.selectedModifiers,
+      specialInstructions: i.specialInstructions,
+    }));
+
+  const applyCode = async (raw: string) => {
+    const code = raw.trim().toUpperCase();
+    if (!code || !restaurant) return;
+    if (!session) {
+      setPromoError(t('common.signInRequired'));
+      return;
+    }
+    setCheckingPromo(true);
+    const res = await quoteOrder(restaurant.id, quoteLines(), code);
+    setCheckingPromo(false);
+    if ('quote' in res) {
+      setAppliedPromo(code);
+      setPromoQuote(res.quote);
+      setPromoError(null);
+    } else {
+      setAppliedPromo(null);
+      setPromoQuote(null);
+      setPromoError(t(res.errorKey));
+    }
+  };
+
+  // a code from a home-screen banner is checked straight away
   useEffect(() => {
     const code = typeof promoParam === 'string' ? promoParam.trim().toUpperCase() : '';
-    if (code === 'FAST20' || code === 'FREE') {
+    if (code && restaurant && session) {
       setPromoCode(code);
-      setAppliedPromo(code);
-      setPromoError(null);
+      applyCode(code);
     }
-  }, [promoParam]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promoParam, restaurant?.id, session]);
+
+  // the basket changed (e.g. a sold-out dish was removed): check the code again
+  const basketKey = items.map((i) => `${i.id}x${i.quantity}`).join('|');
+  useEffect(() => {
+    if (appliedPromo && appliedPromo !== CREDIT_CODE) applyCode(appliedPromo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [basketKey]);
 
   // Free-delivery credits from invites (checked and used up by the database)
   const [credits, setCredits] = useState(0);
@@ -70,30 +112,19 @@ export default function CheckoutScreen() {
   const toggleCredit = () => {
     haptics.selection();
     setPromoError(null);
+    setPromoQuote(null);
     setAppliedPromo(usingCredit ? null : CREDIT_CODE);
     if (!usingCredit) setPromoCode('');
   };
 
   const deliveryFee = restaurant?.deliveryFee ?? 0;
-  const deliveryFeeFinal = appliedPromo === 'FREE' || usingCredit ? 0 : deliveryFee;
-  const discountValue = appliedPromo === 'FAST20' ? total * 0.20 : 0;
-  const grandTotal = Math.max(0, total + deliveryFeeFinal - discountValue);
+  const deliveryFeeFinal = usingCredit ? 0 : promoQuote ? promoQuote.delivery : deliveryFee;
+  const discountValue = promoQuote?.discount ?? 0;
+  const grandTotal = Math.max(0, Math.round((total + deliveryFeeFinal - discountValue) * 100) / 100);
 
   const handleApplyPromo = () => {
     haptics.medium();
-    const code = promoCode.trim().toUpperCase();
-    if (!code) return;
-
-    if (code === 'FAST20') {
-      setAppliedPromo('FAST20');
-      setPromoError(null);
-    } else if (code === 'FREE') {
-      setAppliedPromo('FREE');
-      setPromoError(null);
-    } else {
-      setPromoError(t('checkout.invalidPromoCode'));
-      setAppliedPromo(null);
-    }
+    applyCode(promoCode);
   };
 
   const handlePlaceOrder = async () => {
@@ -192,6 +223,11 @@ export default function CheckoutScreen() {
     setLoading(false);
     if (error) {
       const key = orderErrorKey(error);
+      // prices moved under us: reload the menu (the basket follows it) and re-check the code
+      if (key === 'checkout.errorPriceChanged') {
+        await refreshData();
+        if (appliedPromo && appliedPromo !== CREDIT_CODE) applyCode(appliedPromo);
+      }
       Alert.alert(t('common.error'), key ? t(key) : t('checkout.orderFailed', { error }));
       return;
     }
@@ -400,14 +436,18 @@ export default function CheckoutScreen() {
               />
             </View>
             <PressableScale onPress={handleApplyPromo} style={[styles.applyBtn, { backgroundColor: colors.foreground }]} accessibilityRole="button">
-              <Text style={[styles.applyText, { color: colors.background }]}>{t('common.apply')}</Text>
+              <Text style={[styles.applyText, { color: colors.background }]}>{checkingPromo ? t('checkout.checkingPromo') : t('common.apply')}</Text>
             </PressableScale>
           </View>
           {appliedPromo ? (
             <View style={[styles.feedback, { backgroundColor: colors.successLight }]}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
               <Text style={[type.smallBold, { color: colors.success }]}>
-                {appliedPromo === 'FAST20' ? t('checkout.fast20Applied') : usingCredit ? t('invite.using') : t('checkout.freeApplied')}
+                {usingCredit
+                  ? t('invite.using')
+                  : discountValue > 0
+                  ? t('checkout.promoDiscount', { code: appliedPromo, amount: discountValue.toFixed(2) })
+                  : t('checkout.promoFreeDelivery', { code: appliedPromo })}
               </Text>
             </View>
           ) : null}
