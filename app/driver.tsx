@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, Linking, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform, Linking, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -13,10 +13,13 @@ import { Alert } from '@/lib/alert';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { kosovoDayKey } from '@/lib/hours';
-import { acceptDelivery, markDelivered, markPickedUp } from '@/lib/drivers';
+import { acceptDelivery, markDelivered, markPickedUp, setDriverOnline } from '@/lib/drivers';
+import { HandoverCodeSheet } from '@/components/HandoverCodeSheet';
+import { QuickMessages } from '@/components/QuickMessages';
+import { useNow } from '@/hooks/useNow';
 import { distanceKm, directionsUrl, etaMinutes, formatDistance, toLatLng, type LatLng } from '@/lib/geo';
 import { useShareLocation } from '@/hooks/useShareLocation';
-import { portionCount, splitAddress } from '@/lib/delivery';
+import { minutesUntilReady, portionCount, splitAddress } from '@/lib/delivery';
 import { LiveMap } from '@/components/LiveMap';
 import { PushSettingRow } from '@/components/PushSettingRow';
 import { IconButton } from '@/components/ui/IconButton';
@@ -31,11 +34,11 @@ const euro = (n: number) => `€${n.toFixed(2)}`;
 const isCash = (o: Order) => !o.paymentMethod || /cash|kesh|para/i.test(o.paymentMethod);
 const homeOf = (o: Order) => toLatLng(o.addressLat, o.addressLng);
 
-function Chip({ icon, text, tone, colors }: { icon: any; text: string; tone?: 'primary'; colors: ReturnType<typeof useColors> }) {
+function Chip({ icon, text, tone, colors }: { icon: any; text: string; tone?: 'primary' | 'success'; colors: ReturnType<typeof useColors> }) {
   return (
-    <View style={[styles.chip, { backgroundColor: tone ? colors.primaryLight : colors.surfaceAlt }]}>
-      <Ionicons name={icon} size={13} color={tone ? colors.primary : colors.mutedForeground} />
-      <Text style={[styles.chipText, { color: tone ? colors.primary : colors.foreground }]}>{text}</Text>
+    <View style={[styles.chip, { backgroundColor: tone === 'success' ? colors.successLight : tone ? colors.primaryLight : colors.surfaceAlt }]}>
+      <Ionicons name={icon} size={13} color={tone === 'success' ? colors.success : tone ? colors.primary : colors.mutedForeground} />
+      <Text style={[styles.chipText, { color: tone === 'success' ? colors.success : tone ? colors.primary : colors.foreground }]}>{text}</Text>
     </View>
   );
 }
@@ -53,6 +56,10 @@ export default function DriverScreen() {
   const [done, setDone] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  // null until known; older databases without the switch count as online
+  const [online, setOnline] = useState<boolean | null>(null);
+  const [codeFor, setCodeFor] = useState<Order | null>(null);
+  const now = useNow();
   const seen = useRef<Set<string> | null>(null);
 
   const me = session?.user.id;
@@ -69,11 +76,13 @@ export default function DriverScreen() {
   const load = useCallback(async () => {
     if (!me) return;
     const since = new Date(Date.now() - 36 * 3600_000).toISOString();
-    const [mine, waiting, finished] = await Promise.all([
+    const [mine, waiting, finished, me_] = await Promise.all([
       supabase.from('orders').select('*').eq('driver_id', me).in('status', ACTIVE).order('accepted_at', { ascending: false }).limit(1),
       supabase.from('orders').select('*').is('driver_id', null).in('status', ['pending', 'preparing']).order('created_at', { ascending: true }),
       supabase.from('orders').select('*').eq('driver_id', me).eq('status', 'delivered').gte('delivered_at', since),
+      supabase.from('profiles').select('driver_online').eq('id', me).maybeSingle(),
     ]);
+    setOnline(me_.error ? true : Boolean(me_.data?.driver_online));
     const list = (waiting.data ?? []).map(mapDbOrder);
     // a buzz when a new delivery shows up (not on the first load)
     if (seen.current && list.some((o) => !seen.current!.has(o.id))) {
@@ -132,11 +141,48 @@ export default function DriverScreen() {
 
   const accept = (o: Order) => run(o.id, () => acceptDelivery(o.id));
   const pickedUp = (o: Order) => run(o.id, () => markPickedUp(o.id));
-  const delivered = (o: Order) =>
-    Alert.alert(t('driver.confirmDeliveredTitle'), isCash(o) ? t('driver.confirmDeliveredCash', { total: euro(o.total) }) : undefined, [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('driver.markDelivered'), onPress: () => run(o.id, () => markDelivered(o.id)) },
-    ]);
+  const delivered = (o: Order) => {
+    haptics.medium();
+    setCodeFor(o);
+  };
+  const submitCode = async (code: string) => {
+    if (!codeFor) return null;
+    const { result, errorKey } = await markDelivered(codeFor.id, code);
+    if (errorKey) {
+      setCodeFor(null);
+      Alert.alert(t('common.error'), t(errorKey));
+      load();
+      return null;
+    }
+    if (result === 'ok') {
+      haptics.notificationSuccess();
+      setCodeFor(null);
+      showNotification(t('handover.doneTitle'), t('handover.doneBody'));
+      load();
+    }
+    return result;
+  };
+
+  const toggleOnline = async () => {
+    const next = !online;
+    haptics.medium();
+    setOnline(next);
+    const { errorKey } = await setDriverOnline(next);
+    if (errorKey) {
+      setOnline(!next);
+      Alert.alert(t('common.error'), t(errorKey));
+    }
+    load();
+  };
+
+  const readyText = (o: Order) => {
+    if (o.status === 'pending') return { text: t('kitchen.notStarted'), tone: 'muted' as const };
+    const n = minutesUntilReady(o, now.getTime());
+    if (n === null) return { text: t('orders.statusPreparing'), tone: 'primary' as const };
+    if (o.foodReadyAt) return { text: t('kitchen.readyDone'), tone: 'success' as const };
+    if (n === 0) return { text: t('kitchen.overdue'), tone: 'primary' as const };
+    return { text: t('kitchen.readyIn', { n }), tone: 'primary' as const };
+  };
 
   const itemsText = (o: Order) => {
     const n = portionCount(o);
@@ -195,7 +241,9 @@ export default function DriverScreen() {
                 {isPickup ? r?.name ?? t('admin.unknown') : o.addressLabel ?? t('driver.customer')}
               </Text>
               <Text style={[type.small, { color: colors.mutedForeground }]}>
-                {isPickup ? `${t('driver.orderNo', { id: o.id.slice(-6).toUpperCase() })} · ${itemsText(o)}` : address}
+                {isPickup
+                  ? `${t('driver.orderNo', { id: o.id.slice(-6).toUpperCase() })} · ${itemsText(o)}${!pickedUpAlready ? ` · ${readyText(o).text}` : ''}`
+                  : address}
               </Text>
             </View>
             {current && pin ? (
@@ -286,6 +334,8 @@ export default function DriverScreen() {
             <Text style={[type.h3, { color: colors.foreground }]}>{euro(o.total)}</Text>
           </View>
         </View>
+
+        <QuickMessages orderId={o.id} me="driver" />
       </View>
     );
   };
@@ -334,7 +384,10 @@ export default function DriverScreen() {
               {tripMin !== null ? <Chip colors={colors} icon="time-outline" text={t('driver.minutes', { min: tripMin })} /> : null}
               <Chip colors={colors} icon={isCash(o) ? 'cash-outline' : 'card-outline'} text={isCash(o) ? t('driver.cashAmount', { total: euro(o.total) }) : t('driver.paid')} />
               <Chip colors={colors} icon="bag-outline" text={itemsText(o)} />
-              {o.status === 'preparing' ? <Chip colors={colors} icon="flame-outline" text={t('orders.statusPreparing')} tone="primary" /> : null}
+              {(() => {
+                const r = readyText(o);
+                return <Chip colors={colors} icon={r.tone === 'success' ? 'checkmark-circle' : 'timer-outline'} text={r.text} tone={r.tone === 'muted' ? undefined : r.tone} />;
+              })()}
               {o.scheduledFor ? <Chip colors={colors} icon="calendar-outline" text={formatWhen(o.scheduledFor, t)} tone="primary" /> : null}
             </View>
             <PressableScale
@@ -361,17 +414,34 @@ export default function DriverScreen() {
         <View style={{ flex: 1 }}>
           <Text style={[type.h2, { color: colors.foreground }]}>{t('driver.title')}</Text>
           <View style={styles.onlineRow}>
-            <View style={[styles.dot, { backgroundColor: colors.success }]} />
+            <View style={[styles.dot, { backgroundColor: online === false && !job ? colors.muted : colors.success }]} />
             <Text style={[type.caption, { color: colors.mutedForeground }]} numberOfLines={1}>
               {job
                 ? t('driver.onDelivery')
+                : online === false
+                ? t('driver.offlineShort')
                 : open.length === 0
                 ? t('driver.onlineNone')
                 : t('driver.onlineWaiting', { n: open.length })}
             </Text>
           </View>
         </View>
-        <IconButton icon="refresh" size={38} onPress={() => { haptics.light(); load(); }} accessibilityLabel="Refresh" />
+        {online !== null ? (
+          <Pressable
+            onPress={toggleOnline}
+            style={[styles.toggle, { backgroundColor: online ? colors.successLight : colors.surfaceAlt }]}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: online }}
+            accessibilityLabel={t('driver.onlineSwitch')}
+          >
+            <View style={[styles.toggleKnob, { backgroundColor: online ? colors.success : colors.muted }]}>
+              <Ionicons name="power" size={13} color="#fff" />
+            </View>
+            <Text style={[styles.toggleText, { color: online ? colors.success : colors.mutedForeground }]}>
+              {online ? t('driver.online') : t('driver.offline')}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
@@ -391,9 +461,25 @@ export default function DriverScreen() {
                 <Text style={[type.h2, { color: colors.background }]}>{euro(today.fees)}</Text>
               </View>
             </View>
-            <PushSettingRow label={t('driver.pushAlerts')} hideWhenOn />
-            <Text style={[type.h3, { color: colors.foreground, marginTop: space.xs }]}>{t('driver.available')}</Text>
-            {renderOpen()}
+            {online === false ? (
+              <View style={[styles.card, styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
+                  <Ionicons name="moon" size={26} color={colors.mutedForeground} />
+                </View>
+                <Text style={[type.h3, { color: colors.foreground }]}>{t('driver.offlineTitle')}</Text>
+                <Text style={[type.small, { color: colors.mutedForeground, textAlign: 'center' }]}>{t('driver.offlineBody')}</Text>
+                <PressableScale onPress={toggleOnline} style={[styles.goOnline, { backgroundColor: colors.success }]} accessibilityRole="button">
+                  <Ionicons name="power" size={18} color="#fff" />
+                  <Text style={styles.bigBtnText}>{t('driver.goOnline')}</Text>
+                </PressableScale>
+              </View>
+            ) : (
+              <>
+                <PushSettingRow label={t('driver.pushAlerts')} hideWhenOn />
+                <Text style={[type.h3, { color: colors.foreground, marginTop: space.xs }]}>{t('driver.available')}</Text>
+                {renderOpen()}
+              </>
+            )}
           </>
         )}
       </ScrollView>
@@ -412,6 +498,13 @@ export default function DriverScreen() {
           </PressableScale>
         </View>
       ) : null}
+
+      <HandoverCodeSheet
+        visible={!!codeFor}
+        cashTotal={codeFor && isCash(codeFor) ? euro(codeFor.total) : null}
+        onClose={() => setCodeFor(null)}
+        onSubmit={submitCode}
+      />
     </View>
   );
 }
@@ -439,6 +532,10 @@ const styles = StyleSheet.create({
   bigBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: radius.pill },
   bigBtnText: { color: '#fff', fontSize: 16, fontFamily: font.bold },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  toggle: { height: 38, borderRadius: radius.pill, paddingLeft: 4, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  toggleKnob: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  toggleText: { fontSize: 13, fontFamily: font.bold },
+  goOnline: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 24, borderRadius: radius.pill, marginTop: space.xs },
   mapBadge: {
     position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 10, height: 28, borderRadius: radius.pill, boxShadow: '0px 2px 8px rgba(0,0,0,0.15)',

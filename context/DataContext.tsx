@@ -67,6 +67,10 @@ export type Order = {
   acceptedAt?: string;
   pickedUpAt?: string;
   deliveredAt?: string;
+  /** The restaurant's estimate when it started cooking, and when the food really was ready. */
+  prepMinutes?: number;
+  readyAt?: string;
+  foodReadyAt?: string;
 };
 
 const DEFAULT_REVIEWS: Review[] = [
@@ -143,6 +147,9 @@ export function mapDbOrder(o: any): Order {
     acceptedAt: o.accepted_at ?? undefined,
     pickedUpAt: o.picked_up_at ?? undefined,
     deliveredAt: o.delivered_at ?? undefined,
+    prepMinutes: o.prep_minutes ?? undefined,
+    readyAt: o.ready_at ?? undefined,
+    foodReadyAt: o.food_ready_at ?? undefined,
   };
 }
 

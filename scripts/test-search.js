@@ -129,5 +129,17 @@ check('portions from old order text', dl.portionCount({ items: ['Burger (Large) 
 check('address and note split', dl.splitAddress('Rruga A 15\nNote for the driver: 3rd floor').note === '3rd floor' && dl.splitAddress('Rruga A 15\nShënim: kati 3').address === 'Rruga A 15');
 check('no note', dl.splitAddress('Rruga A 15').note === null);
 
+const T0 = Date.parse('2026-12-11T18:00:00Z');
+const inMin = (m) => new Date(T0 + m * 60000).toISOString();
+const R = { lat: 42.6597, lng: 21.162 }, H = { lat: 42.6597 + 2 / 111.2, lng: 21.162 }; // home 2 km north: 7 min ride
+check('ready in 8 min', dl.minutesUntilReady({ readyAt: inMin(7.5) }, T0) === 8);
+check('food ready = 0', dl.minutesUntilReady({ readyAt: inMin(10), foodReadyAt: inMin(-1) }, T0) === 0);
+check('late estimate never negative', dl.minutesUntilReady({ readyAt: inMin(-4) }, T0) === 0);
+check('no estimate = null', dl.minutesUntilReady({}, T0) === null);
+check('on the way: driver to home', dl.arrivalMinutes({ status: 'on_the_way' }, { driver: R, home: H }, T0) === 7);
+check('driver waits for food: ready 12 + 1 + ride 7', dl.arrivalMinutes({ status: 'preparing', readyAt: inMin(12), driverId: 'd' }, { driver: R, restaurant: R, home: H }, T0) === 20);
+check('no driver yet: at least 5 min to find one', dl.arrivalMinutes({ status: 'preparing', foodReadyAt: inMin(0) }, { restaurant: R, home: H }, T0) === 13);
+check('nothing to go on = null', dl.arrivalMinutes({ status: 'pending' }, { restaurant: R, home: H }, T0) === null);
+
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

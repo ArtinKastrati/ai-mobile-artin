@@ -27,6 +27,9 @@ import { RestaurantFormModal } from '@/components/admin/RestaurantFormModal';
 import { UserRoleModal } from '@/components/admin/UserRoleModal';
 import { goBack } from '@/lib/navigation';
 import { StatsView } from '@/components/admin/StatsView';
+import { startPreparing, markFoodReady } from '@/lib/drivers';
+import { minutesUntilReady } from '@/lib/delivery';
+import { useNow } from '@/hooks/useNow';
 
 type Tab = 'orders' | 'stats' | 'foods' | 'restaurants' | 'users';
 
@@ -350,12 +353,31 @@ export default function AdminScreen() {
 
 
   // ── Pieces ──────────────────────────────────────────────────────────────
-  const nextStep = (status: Order['status']): { to: Order['status']; label: string; icon: any } | null => {
-    if (status === 'pending') return { to: 'preparing', label: t('admin.nextPreparing'), icon: 'restaurant-outline' };
-    if (status === 'preparing') return { to: 'on_the_way', label: t('admin.nextOnTheWay'), icon: 'bicycle-outline' };
-    if (status === 'on_the_way') return { to: 'delivered', label: t('admin.nextDelivered'), icon: 'checkmark-done-outline' };
+  // The kitchen's next step. With a driver on the order, the driver takes it from
+  // "food ready" onwards; without one, the restaurant delivers itself.
+  type Next = { label: string; icon: any; run: () => void; tone?: 'success' };
+  const kitchenRun = async (action: () => Promise<{ errorKey: string | null }>) => {
+    const { errorKey } = await action();
+    if (errorKey) {
+      haptics.notificationError();
+      Alert.alert(t('common.error'), t(errorKey));
+    } else haptics.notificationSuccess();
+    fetchAllOrders();
+  };
+  const askPrepTime = (o: Order) =>
+    Alert.alert(t('kitchen.prepTitle'), t('kitchen.prepBody'), [
+      ...[10, 15, 20, 30, 45].map((m) => ({ text: t('kitchen.minutes', { n: m }), onPress: () => kitchenRun(() => startPreparing(o.id, m)) })),
+      { text: t('common.cancel'), style: 'cancel' as const },
+    ]);
+  const nextStep = (o: Order): Next | null => {
+    if (o.status === 'pending') return { label: t('admin.nextPreparing'), icon: 'restaurant-outline', run: () => askPrepTime(o) };
+    if (o.status === 'preparing' && !o.foodReadyAt)
+      return { label: t('kitchen.foodReady'), icon: 'bag-check-outline', run: () => kitchenRun(() => markFoodReady(o.id)), tone: 'success' };
+    if (o.status === 'preparing' && !o.driverId) return { label: t('admin.nextOnTheWay'), icon: 'bicycle-outline', run: () => changeStatusFor(o.id, 'on_the_way') };
+    if (o.status === 'on_the_way' && !o.driverId) return { label: t('admin.nextDelivered'), icon: 'checkmark-done-outline', run: () => changeStatusFor(o.id, 'delivered') };
     return null;
   };
+  const now = useNow();
 
   const filteredOrders = displayOrders.filter((o) =>
     orderFilter === 'all' ? true : orderFilter === 'active' ? isActiveOrder(o) : !isActiveOrder(o)
@@ -419,7 +441,8 @@ export default function AdminScreen() {
       renderItem={({ item }) => {
         const rest = restaurants.find((r) => r.id === item.restaurantId);
         const look = orderStatusLook(item.status, colors);
-        const next = nextStep(item.status);
+        const next = nextStep(item);
+        const readyIn = item.status === 'preparing' ? minutesUntilReady(item, now.getTime()) : null;
         return (
           <View style={[s.card, { borderColor: isActiveOrder(item) ? look.color + '55' : colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardTop}>
@@ -450,6 +473,18 @@ export default function AdminScreen() {
                 <Text style={[type.small, { color: item.driverName ? colors.foreground : colors.muted }]}>
                   {item.driverName ? t('driver.driverIs', { name: item.driverName }) : t('driver.noDriverYet')}
                 </Text>
+                {readyIn !== null ? (
+                  <View style={[s.prepPill, { backgroundColor: item.foodReadyAt ? colors.successLight : readyIn === 0 ? colors.errorLight : colors.surfaceAlt }]}>
+                    <Ionicons
+                      name={item.foodReadyAt ? 'checkmark-circle' : 'timer-outline'}
+                      size={13}
+                      color={item.foodReadyAt ? colors.success : readyIn === 0 ? colors.error : colors.foreground}
+                    />
+                    <Text style={[s.prepText, { color: item.foodReadyAt ? colors.success : readyIn === 0 ? colors.error : colors.foreground }]}>
+                      {item.foodReadyAt ? t('kitchen.readyDone') : readyIn === 0 ? t('kitchen.overdue') : t('kitchen.readyIn', { n: readyIn })}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             ) : null}
 
@@ -483,9 +518,9 @@ export default function AdminScreen() {
                 <PressableScale
                   onPress={() => {
                     haptics.medium();
-                    changeStatusFor(item.id, next.to);
+                    next.run();
                   }}
-                  style={[s.nextBtn, { backgroundColor: colors.primary }]}
+                  style={[s.nextBtn, { backgroundColor: next.tone === 'success' ? colors.success : colors.primary }]}
                   accessibilityRole="button"
                 >
                   <Ionicons name={next.icon} size={16} color="#fff" />
@@ -801,7 +836,9 @@ const s = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { fontSize: 11, fontFamily: font.bold },
   address: { flexDirection: 'row', gap: 6, padding: space.sm, borderRadius: radius.md },
-  driverRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  driverRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  prepPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 24, borderRadius: radius.pill, marginLeft: 'auto' },
+  prepText: { fontSize: 12, fontFamily: font.bold },
   cardBottom: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nextBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill },
   nextText: { color: '#fff', fontSize: 14, fontFamily: font.bold },

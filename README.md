@@ -58,6 +58,8 @@ One codebase for **iPhone, Android and the web**, in **English and Albanian**, l
 | 🕒 **Order now or later** | Restaurants have real opening hours in Kosovo time; when one is closed you pick a time and it's prepared for then |
 | 📍 **Live order tracking** | Follow your driver on a live map with an arrival estimate that counts down, from pickup to your door |
 | 🔔 **Notifications** | Web push in the browser and native push on phones, the moment an order changes |
+| 🔑 **Hand-over code** | A 4-digit code on your order page that the driver enters at your door, so nobody else can mark it delivered |
+| 💬 **Quick messages** | One-tap messages with your driver: *I'm coming down*, *Leave it at the door*, *I'm outside* |
 | 👥 **Order Together** | Share a link, friends add their own food to one live basket, the host checks out once |
 | 🎡 **Rush Roulette** | Can't decide? Pick a mood, spin, and it chooses a dish for you |
 | ⭐ **Your usual & ratings** | The order you repeat most is one tap away; after delivery you're asked to rate it |
@@ -70,6 +72,8 @@ One codebase for **iPhone, Android and the web**, in **English and Albanian**, l
 |---|---|
 | 🛵 **One shared driver pool** | Every waiting order shows up instantly with distance, travel time, delivery fee and cash to collect. First to accept gets it |
 | 🗺️ **Guided delivery** | A map with restaurant and customer, one-tap directions in Google or Apple Maps, then *Picked up* → *Delivered* |
+| 🟢 **Online / offline** | Only online drivers get new-delivery alerts and can take orders |
+| ⏱️ **Kitchen timing** | Each job shows when the food will be ready, with a "Food is ready" alert, so drivers don't wait at the counter |
 | 🔔 **New-job alerts** | A push notification for every new delivery, plus a running total of today's deliveries and fees |
 | 🔒 **Location only while working** | Shared only during a delivery with the screen open, visible only to that customer and the restaurant, and deleted when the order is done |
 
@@ -78,6 +82,7 @@ One codebase for **iPhone, Android and the web**, in **English and Albanian**, l
 | | |
 |---|---|
 | 📋 **Live order board** | New orders arrive instantly with an on-screen alert and a push notification; one tap moves each to the next step |
+| ⏱️ **Preparation time** | Start cooking with an estimate (10–45 min) and tap *Food is ready*; drivers and customers see the countdown |
 | 📊 **Stats** | Sales, order count and average order with the change from the previous period, sales per day, a busy-hours heatmap and the best-selling dishes, for the last 7 or 30 days |
 | 🍔 **Menu editor** | Add and edit dishes, option groups and prices; mark a dish **sold out** in one tap and customers see it immediately |
 | ⏰ **Opening hours** | A week editor, including hours that run past midnight |
@@ -209,6 +214,7 @@ In Supabase go to **SQL Editor → New query** and run these in order. Every fil
 | 6 | [`supabase/launch-features.sql`](supabase/launch-features.sql) | Sold out, opening hours, order for later, invites, push tokens |
 | 7 | [`supabase/order-pricing.sql`](supabase/order-pricing.sql) | Server-side pricing and once-per-customer promo codes |
 | 8 | [`supabase/drivers.sql`](supabase/drivers.sql) | Drivers, map positions and live delivery tracking |
+| 9 | [`supabase/delivery-flow.sql`](supabase/delivery-flow.sql) | Preparation time, hand-over codes, quick messages, drivers online/offline |
 
 Make someone a driver from **Dashboard → Users**, or with `update public.profiles set role = 'driver' where email = '…';`.
 

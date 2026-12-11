@@ -4,6 +4,7 @@
 //   • new order          → the restaurant's staff ("New order #A1B2C3 · €5.79")
 //                          and, when it's for now, every driver ("New delivery")
 //   • driver accepted    → the customer ("Arben is picking up your order")
+//   • food ready         → the driver who took it ("Food is ready at …")
 //   • status changed     → the customer ("Your order is on the way 🛵")
 // Web browsers get Web Push (VAPID); phones get Expo push.
 //
@@ -26,6 +27,7 @@ type Order = {
   scheduled_for?: string | null;
   driver_id?: string | null;
   driver_name?: string | null;
+  food_ready_at?: string | null;
 };
 type Token = { id: number; kind: 'web' | 'expo'; token: string; subscription: unknown; lang: Lang };
 
@@ -39,6 +41,7 @@ const TEXT: Record<Lang, Record<string, { title: string; body: string }>> = {
     new_scheduled: { title: 'New scheduled order #{id} 📅', body: '€{total} · for {when}' },
     new_delivery: { title: 'New delivery 🛵', body: '{rest} · tap to accept it' },
     driver_assigned: { title: '{driver} is picking up your order', body: 'Follow them live on the map.' },
+    food_ready: { title: 'Food is ready 🛍️', body: 'Order #{id} is waiting for you at {rest}.' },
   },
   sq: {
     preparing: { title: 'Porosia juaj po përgatitet 👨‍🍳', body: '{rest} po e përgatit ushqimin tuaj.' },
@@ -49,6 +52,7 @@ const TEXT: Record<Lang, Record<string, { title: string; body: string }>> = {
     new_scheduled: { title: 'Porosi e planifikuar #{id} 📅', body: '€{total} · për {when}' },
     new_delivery: { title: 'Dërgesë e re 🛵', body: '{rest} · prekni për ta pranuar' },
     driver_assigned: { title: '{driver} po e merr porosinë tuaj', body: 'Ndiqeni drejtpërdrejt në hartë.' },
+    food_ready: { title: 'Ushqimi është gati 🛍️', body: 'Porosia #{id} ju pret te {rest}.' },
   },
 };
 
@@ -132,7 +136,9 @@ Deno.serve(async (req) => {
     }
     // every driver, for orders that are for now
     if (!order.scheduled_for) {
-      const { data: drivers } = await supabase.from('profiles').select('id').eq('role', 'driver');
+      // only drivers who are online (older databases without the switch: everyone)
+      let { data: drivers, error } = await supabase.from('profiles').select('id').eq('role', 'driver').eq('driver_online', true);
+      if (error) ({ data: drivers } = await supabase.from('profiles').select('id').eq('role', 'driver'));
       const driverIds = (drivers ?? []).map((p) => p.id);
       if (driverIds.length) {
         const { data: tokens } = await supabase.from('push_tokens').select('*').in('user_id', driverIds);
@@ -146,6 +152,12 @@ Deno.serve(async (req) => {
   if (payload.type === 'UPDATE' && old && !old.driver_id && order.driver_id) {
     const { data: tokens } = await supabase.from('push_tokens').select('*').eq('user_id', order.user_id);
     await send((tokens ?? []) as Token[], 'driver_assigned', vars, `/orders/${order.id}`, `order-${order.id}`);
+  }
+
+  // the kitchen says the food is ready: tell the driver who took it
+  if (payload.type === 'UPDATE' && old && !old.food_ready_at && order.food_ready_at && order.driver_id) {
+    const { data: tokens } = await supabase.from('push_tokens').select('*').eq('user_id', order.driver_id);
+    await send((tokens ?? []) as Token[], 'food_ready', vars, '/driver', `job-${order.id}`);
   }
 
   if (payload.type === 'UPDATE' && old && old.status !== order.status && TEXT.en[order.status]) {

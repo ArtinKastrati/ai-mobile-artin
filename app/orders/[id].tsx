@@ -21,7 +21,11 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { font, radius, space, type } from '@/constants/theme';
 import { LiveMap } from '@/components/LiveMap';
 import { useDriverLocation } from '@/hooks/useDriverLocation';
-import { etaMinutes, toLatLng } from '@/lib/geo';
+import { toLatLng } from '@/lib/geo';
+import { arrivalMinutes } from '@/lib/delivery';
+import { fetchHandoverCode } from '@/lib/drivers';
+import { QuickMessages } from '@/components/QuickMessages';
+import { useNow } from '@/hooks/useNow';
 
 const STEPS = [
   { titleKey: 'orders.placedTitle', descKey: 'orders.placedDesc', icon: 'receipt-outline' },
@@ -52,8 +56,20 @@ export default function OrderTrackingScreen() {
   const driverFix = useDriverLocation(hasDriver ? order?.id : null);
   const restaurantPin = restaurant ? toLatLng(restaurant.lat, restaurant.lng) : null;
   const homePin = order ? toLatLng(order.addressLat, order.addressLng) : null;
-  // live estimate once the driver has the food and we know where both are
-  const liveEta = order?.status === 'on_the_way' && driverFix ? etaMinutes(driverFix, homePin) : null;
+  // best arrival guess from the kitchen's time, the driver's position and the route
+  const now = useNow();
+  const liveEta = order && active ? arrivalMinutes(order, { driver: driverFix, restaurant: restaurantPin, home: homePin }, now.getTime()) : null;
+
+  // the 4-digit code the customer gives the driver
+  const [handoverCode, setHandoverCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hasDriver || !order?.id) return;
+    let alive = true;
+    fetchHandoverCode(order.id).then((c) => alive && setHandoverCode(c));
+    return () => {
+      alive = false;
+    };
+  }, [hasDriver, order?.id]);
 
   // Pulsing ring behind the status icon while the order is active
   const pulse = useSharedValue(0);
@@ -167,6 +183,20 @@ export default function OrderTrackingScreen() {
                 <Text style={[styles.liveText, { color: driverFix ? colors.success : colors.muted }]}>{t('driver.live')}</Text>
               </View>
             </View>
+
+            {handoverCode ? (
+              <View style={[styles.codeCard, { borderColor: colors.primary, backgroundColor: colors.primaryLight }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.codeKicker, { color: colors.primary }]}>{t('handover.customerTitle')}</Text>
+                  <Text style={[type.small, { color: colors.foreground }]}>{t('handover.customerBody')}</Text>
+                </View>
+                <Text style={[styles.codeDigits, { color: colors.foreground }]} accessibilityLabel={handoverCode.split('').join(' ')}>
+                  {handoverCode}
+                </Text>
+              </View>
+            ) : null}
+
+            <QuickMessages orderId={order.id} me="customer" otherName={order.driverName} />
           </View>
         ) : null}
 
@@ -327,6 +357,9 @@ const styles = StyleSheet.create({
   pulse: { position: 'absolute', width: 84, height: 84, borderRadius: 42 },
   statusIcon: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
   driverCard: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg },
+  codeCard: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed' },
+  codeKicker: { fontSize: 11, fontFamily: font.bold, letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 2 },
+  codeDigits: { fontSize: 32, fontFamily: font.extrabold, letterSpacing: 6 },
   driverAvatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   driverInitial: { color: '#fff', fontSize: 18, fontFamily: font.bold },
   liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 26, borderRadius: radius.pill },
