@@ -4,10 +4,16 @@ const fs = require('fs');
 const path = require('path');
 const dir = path.resolve(__dirname, '..');
 const ts = require(path.join(dir, 'node_modules', 'typescript'));
+// '@/lib/x' imports load lib/x.ts too; other '@/' imports become empty stubs.
 const load = (rel) => {
   const js = ts.transpileModule(fs.readFileSync(path.join(dir, rel), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const mod = { exports: {} };
-  new Function('module', 'exports', 'require', js)(mod, mod.exports, (m) => m.startsWith('@/') ? {} : require(m));
+  const req = (m) => {
+    if (!m.startsWith('@/')) return require(m);
+    const file = m.slice(2) + '.ts';
+    return m.startsWith('@/lib/') && fs.existsSync(path.join(dir, file)) ? load(file) : {};
+  };
+  new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
   return mod.exports;
 };
 const { RESTAURANTS, MENU_ITEMS } = load('data/mockData.ts');
@@ -67,6 +73,33 @@ check('PROMO_USED mapped', oe.orderErrorKey("PROMO_USED: you've already used thi
 check('SOLD_OUT not mistaken for ITEM', oe.orderErrorKey('SOLD_OUT: a dish in this order is sold out') === 'checkout.errorSoldOut');
 check('ITEM mapped', oe.orderErrorKey("ITEM: a dish is not on this restaurant's menu") === 'checkout.errorItem');
 check('unknown error → null', oe.orderErrorKey('network down') === null);
+
+// ── Restaurant stats (Kosovo days; December = UTC+1) ──
+const st = load('lib/stats.ts');
+const menu = [{ id: 'b1', name: 'Burger', price: 5 }, { id: 'p1', name: 'Pizza', price: 8 }];
+const so = (id, iso, total, items, status = 'delivered', rid = 'r1') => ({ id, restaurantId: rid, status, total, createdAt: iso, itemsRaw: items, items: [] });
+const SNOW = Date.parse('2026-12-11T12:00:00Z'); // Fri 11 Dec, 13:00 Kosovo
+const sOrders = [
+  so('1', '2026-12-11T18:30:00Z', 10, [{ menuItemId: 'b1', quantity: 2 }]), // Fri 19:30
+  so('2', '2026-12-10T18:10:00Z', 9, [{ menuItemId: 'p1', quantity: 1, selectedModifiers: [{ price: 1 }] }]), // Thu 19:10
+  so('3', '2026-12-10T18:40:00Z', 5, [{ menuItemId: 'b1', quantity: 1 }]), // Thu 19:40
+  so('4', '2026-12-09T10:00:00Z', 20, [{ menuItemId: 'p1', quantity: 2 }], 'cancelled'),
+  so('5', '2026-12-04T23:30:00Z', 6, [{ menuItemId: 'b1', quantity: 1 }]), // Sat 5 Dec 00:30 Kosovo — in the 7 days
+  so('6', '2026-12-04T22:30:00Z', 12, [], 'delivered'), // Fri 4 Dec 23:30 Kosovo — previous week
+  so('7', '2026-11-20T10:00:00Z', 99, [], 'delivered'), // too old
+];
+const w = st.computeStats(sOrders, menu, 7, SNOW);
+check('7 days ends today', w.daily.length === 7 && w.daily[6].key === '2026-12-11' && w.daily[0].key === '2026-12-05');
+check('sales skip cancelled and old orders', w.sales === 30 && w.orders === 4);
+check('average order', w.avgOrder === 7.5);
+check('cancel rate 1 of 5', w.cancelled === 1 && Math.abs(w.cancelRate - 0.2) < 1e-9);
+check('midnight order counts on Kosovo Saturday', w.daily[0].orders === 1 && w.daily[0].dow === 6);
+check('change vs previous week (30 vs 12)', Math.abs(w.salesChange - 1.5) < 1e-9 && w.ordersChange === 3);
+check('busy hour is Thu 19:00', w.peak.dow === 4 && w.peak.hour === 19 && w.peak.orders === 2);
+check('best seller by quantity', w.topDishes[0].name === 'Burger' && w.topDishes[0].quantity === 4 && w.topDishes[0].revenue === 20);
+check('option prices in dish revenue', w.topDishes[1].name === 'Pizza' && w.topDishes[1].revenue === 9);
+check('nothing to compare = null change', st.computeStats(sOrders.slice(0, 3), menu, 7, SNOW).salesChange === null);
+check('old orders: names read from text', st.parseLine('Classic Burger (Large, Cheese) [Notes: no onion] x3').name === 'Classic Burger' && st.parseLine('Classic Burger (Large, Cheese) [Notes: no onion] x3').quantity === 3);
 
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

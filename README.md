@@ -1,75 +1,214 @@
-# 🍔 FoodRush
+<div align="center">
 
-A modern food delivery mobile app built with **React Native + Expo**, featuring restaurant discovery, menu browsing, cart management, and user authentication with role-based access. All data is persisted live in **Supabase**.
+<img src="public/icons/icon-192.png" width="96" height="96" alt="FoodRush icon" />
 
-## Features
+# FoodRush
 
-- **Discover** — Browse featured and categorized restaurants (live from Supabase)
-- **Search** — Restaurants and dishes, accent-insensitive ("qofte" finds "Qoftë"), categories, filters (free delivery, under 20 min, 4.5★+), recent searches
-- **Cart** — Add items with customization modifiers, adjust quantities, checkout flow
-- **Orders** — View order history and live status tracking (synced to Supabase)
-- **Reviews** — Post restaurant reviews and ratings (stored in Supabase)
-- **Favorites** — Bookmark restaurants (persisted per user in Supabase)
-- **Addresses** — Manage saved delivery addresses (synced to Supabase)
-- **Auth** — Sign up / sign in with email & password (Supabase Auth)
-- **Roles** — `client`, `admin`, `restaurant_admin`, and `employee`
-- **Admin Panel** — Manage users, restaurants, menu items, and order status by role
-- **Installable web app** — Add to home screen from the browser; opens offline
-- **English & Albanian**, light & dark theme
+**Food delivery for Kosovo: fast to order from, fair to pay for, and easy to run a restaurant on.**
 
-## Tech Stack
+[![CI](https://github.com/ArtinKastrati/ai-mobile-artin/actions/workflows/ci.yml/badge.svg)](https://github.com/ArtinKastrati/ai-mobile-artin/actions/workflows/ci.yml)
+![Expo SDK 54](https://img.shields.io/badge/Expo-SDK%2054-000020?logo=expo&logoColor=white)
+![React Native](https://img.shields.io/badge/React%20Native-0.81-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-live-000?logo=vercel&logoColor=white)
+
+### [Open the live app →](https://ai-mobile-artin.vercel.app)
+
+One codebase for **iPhone, Android and the web**, in **English and Albanian**, light and dark.
+
+</div>
+
+<br />
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/home.jpg" alt="Discover screen" /><br /><sub><b>Discover</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/restaurant.jpg" alt="Restaurant page" /><br /><sub><b>Restaurant</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/stats.jpg" alt="Restaurant stats" /><br /><sub><b>Stats</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/stats-more.jpg" alt="Busy hours and best sellers" /><br /><sub><b>Busy hours & best sellers</b></sub></td>
+  </tr>
+</table>
+
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [How it fits together](#how-it-fits-together)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Database setup](#database-setup)
+- [Push notifications](#push-notifications)
+- [Deployment](#deployment)
+- [Checks](#checks)
+- [Android & iPhone apps](#android--iphone-apps)
+
+---
+
+## What it does
+
+### For customers
+
+| | |
+|---|---|
+| 🔎 **Search that forgives** | Restaurants and dishes, accent-free (`qofte` finds *Qoftë*), with categories, filters (free delivery, under 20 min, 4.5★+) and recent searches |
+| 🧺 **Basket & checkout** | Dish options (sizes, sauces, extras), notes for the kitchen, saved addresses on a map, cash on delivery |
+| 🕒 **Order now or later** | Restaurants have real opening hours in Kosovo time; when one is closed you pick a time and it's prepared for then |
+| 📍 **Live order tracking** | Pending → Preparing → On the way → Delivered, updating on screen as the restaurant moves it along |
+| 🔔 **Notifications** | Web push in the browser and native push on phones, the moment an order changes |
+| 👥 **Order Together** | Share a link, friends add their own food to one live basket, the host checks out once |
+| 🎡 **Rush Roulette** | Can't decide? Pick a mood, spin, and it chooses a dish for you |
+| ⭐ **Your usual & ratings** | The order you repeat most is one tap away; after delivery you're asked to rate it |
+| 🎁 **Invite a friend** | Each person gets a code; when a friend's first order is delivered, both get free delivery |
+| 🏷️ **Promo codes** | `FAST20` and `FREE`, each usable once per customer |
+
+### For restaurants
+
+| | |
+|---|---|
+| 📋 **Live order board** | New orders arrive instantly with an on-screen alert and a push notification; one tap moves each to the next step |
+| 📊 **Stats** | Sales, order count and average order with the change from the previous period, sales per day, a busy-hours heatmap and the best-selling dishes, for the last 7 or 30 days |
+| 🍔 **Menu editor** | Add and edit dishes, option groups and prices; mark a dish **sold out** in one tap and customers see it immediately |
+| ⏰ **Opening hours** | A week editor, including hours that run past midnight |
+| 👤 **Roles** | `admin` runs the platform, `restaurant_admin` runs one restaurant, `employee` handles its orders, `client` orders food |
+
+### Under the hood
+
+- **The database sets every price.** Dish and option prices, minimum order, promo codes and delivery credits are checked in Postgres. An order with a tampered total is refused, so the app is ready for card payments.
+- **Row-level security everywhere.** Customers only ever see their own orders; staff only their restaurant's.
+- **Works offline-first on the web.** Installable to the home screen; a service worker caches the app shell.
+- **Error monitoring** with Sentry on web and phones, loaded lazily so it doesn't slow the first page.
+- **Automatic checks** on every push: type check, unit tests and a full production build.
+
+---
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        A[iPhone & Android<br/>Expo app]
+        W[Web app / PWA<br/>Vercel]
+    end
+    subgraph Supabase
+        DB[(Postgres<br/>RLS · triggers · RPCs)]
+        RT[Realtime]
+        AU[Auth]
+        FN[Edge Function<br/>notify-order]
+    end
+    A & W -- sign in --> AU
+    A & W -- read / place orders --> DB
+    DB -- changes --> RT -- live updates --> A & W
+    DB -- webhook on orders --> FN
+    FN -- Expo push --> A
+    FN -- Web Push --> W
+    A & W -. errors .-> S[Sentry]
+```
+
+When an order is placed, a database trigger checks the restaurant is open, nothing is sold out, and the price is right, then rewrites the total from the real menu. A webhook then calls `notify-order`, which alerts the restaurant's staff. Every status change after that goes back to the customer, live on screen and as a push notification.
+
+---
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Framework | React Native + Expo SDK 54 |
-| Navigation | Expo Router v6 (file-based) |
-| Backend / Auth / DB | Supabase (PostgreSQL) |
-| Animations | React Native Reanimated |
-| Fonts | Google Fonts – Nunito |
-| Storage | Supabase + AsyncStorage fallback |
+| App | React Native 0.81 · Expo SDK 54 · TypeScript |
+| Navigation | Expo Router v6 (file-based, typed routes) |
+| Backend | Supabase: Postgres, Auth, Realtime, Edge Functions (Deno) |
+| Notifications | Web Push (VAPID) + Expo push |
+| Monitoring | Sentry (`@sentry/react-native`, `@sentry/browser`) |
+| Animation | React Native Reanimated |
+| Type | Plus Jakarta Sans |
+| Hosting | Vercel (web) · EAS Build (phones) |
+| CI | GitHub Actions |
 
-## Project Structure
+---
 
-```
+## Project structure
+
+```text
 app/
-  (tabs)/          # Bottom tab screens: Discover, Search, Orders, Profile
-  restaurant/[id]  # Dynamic restaurant detail page
-  auth.tsx         # Sign in / Sign up modal
-  checkout.tsx     # Checkout modal
-  admin.tsx        # Admin dashboard (admin role only)
-components/        # Reusable UI components
-  admin/           # Admin forms (dish, restaurant, user role) and their parts
-context/           # Auth, cart, data, notification, and preferences contexts
-hooks/             # useColors (theme)
-lib/               # Supabase client, search, image sizing, alerts, haptics
-data/              # Seed data (restaurants, menu items)
-public/            # Web: index.html, manifest, service worker, install icons
-scripts/           # Icon generator, search tests
-supabase/          # Security rules, seed data and its generator
+  (tabs)/            Discover, Search, Orders, Profile
+  restaurant/[id]    Restaurant page and menu
+  orders/[id]        Live order tracking
+  group/[code]       Order Together basket
+  profile/           Addresses, payment, invite a friend, help, legal
+  checkout.tsx       Checkout, scheduling and promo codes
+  order-success.tsx  Order celebration
+  admin.tsx          Dashboard: orders, stats, menu, restaurants, users
+components/          UI pieces; admin/ holds the dashboard forms and StatsView
+context/             Auth, cart, data, notifications, preferences
+hooks/               Theme colours, opening status, push, clock
+lib/                 Supabase client, search, hours, pricing, stats, push, monitoring
+constants/           Colours, type scale, English and Albanian texts
+data/                Bundled catalogue (used to seed the database and as a fallback)
+public/              Web manifest, service worker, install icons
+supabase/            SQL to set up the database, and the notify-order function
+scripts/             Unit tests, icon generator
+docs/screenshots/    Images for this README
 ```
 
-## Getting Started
+---
 
-### Prerequisites
-- Node.js 20+
-- A [Supabase](https://supabase.com) project
+## Getting started
 
-### Environment Variables
+**You need** Node.js 20+ and a free [Supabase](https://supabase.com) project.
 
-Create a `.env` file in the project root:
-
+```bash
+git clone https://github.com/ArtinKastrati/ai-mobile-artin.git
+cd ai-mobile-artin
+npm install
+cp .env.example .env      # then fill in your Supabase URL and anon key
 ```
+
+`.env`:
+
+```bash
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+# optional: your own Sentry project
+# EXPO_PUBLIC_SENTRY_DSN=https://your-key@your-org.ingest.sentry.io/your-project
 ```
 
-### Supabase Setup
+Set up the database (next section), then:
 
-Run all of the following SQL blocks in your Supabase **SQL Editor** (Dashboard → SQL Editor → New Query).
+```bash
+npm run web       # in the browser at http://localhost:8081
+npm start         # scan the QR code with Expo Go on a phone
+```
 
-#### 1. Profiles & Auth
+If Supabase can't be reached, the app shows the bundled catalogue from `data/mockData.ts`, so it's always browsable.
+
+---
+
+## Database setup
+
+In Supabase go to **SQL Editor → New query** and run these in order. Every file is safe to run again.
+
+| Step | Run | What it sets up |
+|:-:|---|---|
+| 1 | The base tables below | Profiles, restaurants, menu, orders, reviews, favourites, addresses |
+| 2 | [`supabase/security-fix.sql`](supabase/security-fix.sql) | Access rules for every role; ratings kept in sync from reviews |
+| 3 | [`supabase/realtime.sql`](supabase/realtime.sql) | Live order updates |
+| 4 | [`supabase/seed.sql`](supabase/seed.sql) | Restaurants, dishes and sample reviews |
+| 5 | [`supabase/group-orders.sql`](supabase/group-orders.sql) | Order Together |
+| 6 | [`supabase/launch-features.sql`](supabase/launch-features.sql) | Sold out, opening hours, order for later, invites, push tokens |
+| 7 | [`supabase/order-pricing.sql`](supabase/order-pricing.sql) | Server-side pricing and once-per-customer promo codes |
+
+Then make yourself an admin:
 
 ```sql
+update public.profiles set role = 'admin' where email = 'you@example.com';
+```
+
+<details>
+<summary><b>Step 1: base tables</b> (click to open)</summary>
+
+```sql
+-- Profiles & sign-up
 create table public.profiles (
   id uuid references auth.users on delete cascade primary key,
   full_name text,
@@ -79,25 +218,19 @@ create table public.profiles (
   restaurant_id text,
   created_at timestamptz default now()
 );
-
 alter table public.profiles enable row level security;
 
 create or replace function public.is_admin()
 returns boolean security definer as $$
 begin
-  return exists (
-    select 1 from public.profiles
-    where id = auth.uid() and role = 'admin'
-  );
+  return exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
 end;
 $$ language plpgsql;
 
 create policy "Users can view own profile" on public.profiles
   for select using (auth.uid() = id or public.is_admin());
-
 create policy "Users can update own profile" on public.profiles
   for update using (auth.uid() = id or public.is_admin());
-
 create policy "Users can insert own profile" on public.profiles
   for insert with check (auth.uid() = id);
 
@@ -113,11 +246,8 @@ $$ language plpgsql security definer;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
-```
 
-#### 2. Restaurants
-
-```sql
+-- Restaurants
 create table public.restaurants (
   id text primary key,
   name text not null,
@@ -133,14 +263,9 @@ create table public.restaurants (
   price_range text,
   description text
 );
-
--- Access rules (public read, admin-only write) are added in step 8
 alter table public.restaurants enable row level security;
-```
 
-#### 3. Menu Items
-
-```sql
+-- Menu
 create table public.menu_items (
   id text primary key,
   restaurant_id text references public.restaurants(id) on delete cascade,
@@ -152,14 +277,9 @@ create table public.menu_items (
   popular boolean default false,
   modifier_groups jsonb
 );
-
--- Access rules (public read, admin / restaurant manager write) are added in step 8
 alter table public.menu_items enable row level security;
-```
 
-#### 4. Orders
-
-```sql
+-- Orders
 create table public.orders (
   id text primary key,
   user_id uuid references auth.users(id) on delete cascade,
@@ -177,22 +297,15 @@ create table public.orders (
   payment_method text,
   created_at timestamptz default now()
 );
-
 alter table public.orders enable row level security;
-
 create policy "Users see own orders" on public.orders
   for select using (auth.uid() = user_id or public.is_admin());
-
 create policy "Users insert own orders" on public.orders
   for insert with check (auth.uid() = user_id);
-
 create policy "Users update own orders" on public.orders
   for update using (auth.uid() = user_id or public.is_admin());
-```
 
-#### 5. Reviews
-
-```sql
+-- Reviews
 create table public.reviews (
   id text primary key,
   restaurant_id text references public.restaurants(id) on delete cascade,
@@ -203,33 +316,20 @@ create table public.reviews (
   date text,
   created_at timestamptz default now()
 );
-
 alter table public.reviews enable row level security;
+create policy "Public read" on public.reviews for select using (true);
 
-create policy "Public read" on public.reviews
-  for select using (true);
-
--- Insert rule (signed-in users post as themselves) is added in step 8
-```
-
-#### 6. Favorites
-
-```sql
+-- Favourites
 create table public.user_favorites (
   user_id uuid references auth.users(id) on delete cascade,
   restaurant_id text references public.restaurants(id) on delete cascade,
   primary key (user_id, restaurant_id)
 );
-
 alter table public.user_favorites enable row level security;
-
 create policy "Users manage own favorites" on public.user_favorites
   for all using (auth.uid() = user_id);
-```
 
-#### 7. Addresses
-
-```sql
+-- Addresses
 create table public.user_addresses (
   id text primary key,
   user_id uuid references auth.users(id) on delete cascade,
@@ -237,95 +337,70 @@ create table public.user_addresses (
   details text,
   notes text
 );
-
 alter table public.user_addresses enable row level security;
-
 create policy "Users manage own addresses" on public.user_addresses
   for all using (auth.uid() = user_id);
 ```
 
-#### 8. Security rules (required)
+</details>
 
-Run the whole of [`supabase/security-fix.sql`](supabase/security-fix.sql) in the SQL Editor. It:
+After editing `data/mockData.ts`, regenerate the seed with `node supabase/generate-seed.js`.
 
-- stops users from changing their own `role` (only admins can)
-- makes restaurants / menu items read-only except for admins and that restaurant's manager
-- makes reviews post under the signed-in user only, and keeps each restaurant's rating and review count in sync automatically
-- lets customers only mark their own orders as reviewed; status changes are for admins and that restaurant's staff
-- lets restaurant managers and employees see their restaurant's orders
+---
 
-It is safe to run again, and it also fixes a database created with an older version of this README.
+## Push notifications
 
-Then run [`supabase/realtime.sql`](supabase/realtime.sql). It turns on live updates for orders, so customers see status changes (Preparing, On the way, Delivered…) and get a notification without reloading. Customers only receive their own orders.
+Optional. Without this the app works the same, just without push alerts.
 
-#### 9. Seed data
+1. **Keys.** Run `npx web-push generate-vapid-keys`. Put the public key in [`lib/pushConfig.ts`](lib/pushConfig.ts). Keep the private key out of git (for example in `.env.push.local`, which is ignored).
+2. **Function.** Deploy it with the [Supabase CLI](https://supabase.com/docs/guides/cli):
+   ```bash
+   supabase functions deploy notify-order --no-verify-jwt
+   ```
+3. **Secrets.** In **Edge Functions → Secrets** add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` plus your email) and `WEBHOOK_SECRET` (any long random text).
+4. **Webhook.** In **Database → Webhooks**, create one on `public.orders` for **Insert** and **Update** that calls the `notify-order` function, with the HTTP header `x-webhook-secret` set to the same `WEBHOOK_SECRET`.
 
-Run [`supabase/seed.sql`](supabase/seed.sql) in the SQL Editor to add the restaurants, menu items and sample reviews. After changing `data/mockData.ts`, regenerate it with `node supabase/generate-seed.js`.
+Web push only works on the production build (the service worker isn't used by the dev server).
 
-#### 10. Promote a user to Admin
-
-```sql
-update public.profiles set role = 'admin' where email = 'your@email.com';
-```
-
-### Run
-
-```bash
-npm install
-npx expo start --web --port 8081
-# or for mobile
-npx expo start
-```
-
-The app only reads the catalogue from Supabase; it never writes seed data itself. If Supabase can't be reached, it shows the bundled catalogue from `data/mockData.ts` so the app is still browsable.
+---
 
 ## Deployment
 
-The app is deployed to Vercel as a static web SPA. `vercel.json` sets the build:
+The web app is deployed on **Vercel** from `main` ([`vercel.json`](vercel.json)):
 
-- **Build command:** `npm run build:web` (runs `expo export --platform web`)
-- **Output directory:** `dist`
-- All routes are rewritten to `index.html`, so links like `/restaurant/10` work.
+- **Build:** `npm run build:web` → `dist/`
+- Every route falls back to `index.html`, so links like `/restaurant/10` work.
+- Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` under **Project → Settings → Environment Variables**. They're built into the app, so redeploy after changing them.
 
-In **Vercel → Project → Settings → Environment Variables**, add
-`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (same values as your `.env`).
-They are baked into the app at build time, so redeploy after changing them.
-
-To test the production build locally:
+Try the production build locally:
 
 ```bash
 npm run build:web
 npx serve -s dist
 ```
 
-### Installable web app
+**Install it like an app.** On iPhone use *Share → Add to Home Screen*; on Android/Chrome use *Install app*. [`public/manifest.json`](public/manifest.json) describes it and [`public/sw.js`](public/sw.js) caches the app code and fonts and receives push notifications. Menus, photos and orders always come live from the network.
 
-The site can be installed to a phone's home screen ("Add to Home Screen" on
-iPhone, "Install app" on Android/Chrome) and opens without a connection.
-`public/manifest.json` describes the app, and `public/sw.js` (the service
-worker) caches the app code and fonts. Restaurant data and photos always come
-live from the network. The service worker only runs on the production build,
-never on `npx expo start`.
+---
 
 ## Checks
 
 ```bash
 npm run typecheck   # TypeScript
-npm test            # search tests (scripts/test-search.js)
+npm test            # search, opening hours, "your usual", order errors, stats
 ```
 
-GitHub runs these plus a full web build on every push and pull request
-(`.github/workflows/ci.yml`). A red ❌ on a commit means it would have broken
-the site.
+GitHub runs both plus a full web build on every push and pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). A red ❌ on a commit means it would have broken the site.
+
+---
 
 ## Android & iPhone apps
 
-Native builds use [EAS Build](https://docs.expo.dev/build/introduction/)
-(Expo's build service; free tier available). Profiles are in `eas.json`:
+Native builds use [EAS Build](https://docs.expo.dev/build/introduction/). Profiles are in [`eas.json`](eas.json):
 
 | Profile | What you get |
 |---|---|
-| `preview` | Android `.apk` you can install directly on a phone; iOS simulator build |
+| `preview` | Android `.apk` to install directly on a phone; iOS simulator build |
 | `production` | Android App Bundle for Google Play; iOS build for the App Store (needs an Apple Developer account) |
 
 One-time setup:
@@ -333,7 +408,7 @@ One-time setup:
 ```bash
 npm install -g eas-cli
 eas login
-eas init                      # links this project to your Expo account
+eas init
 eas env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-PROJECT.supabase.co --environment preview --environment production --visibility plaintext
 eas env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value YOUR-ANON-KEY --environment preview --environment production --visibility plaintext
 ```
@@ -344,15 +419,11 @@ Build an Android test app:
 eas build --profile preview --platform android
 ```
 
-**Address map on Android:** the map uses Google Maps, which needs an API key
-([Google Cloud → Maps SDK for Android](https://developers.google.com/maps/documentation/android-sdk/get-api-key)).
-Add it with `eas env:create --name GOOGLE_MAPS_API_KEY --value ... --environment preview --environment production --visibility sensitive`.
-Without it the app still works: the map is replaced by a note to type the
-address. iPhone uses Apple Maps and needs no key.
-
-**App icons** are generated from the Ionicons fast-food glyph:
-`python scripts/generate-icons.py` (needs Pillow).
+- **Maps on Android** need a [Google Maps API key](https://developers.google.com/maps/documentation/android-sdk/get-api-key): `eas env:create --name GOOGLE_MAPS_API_KEY --value ... --environment preview --environment production --visibility sensitive`. Without it, customers type their address instead. iPhone uses Apple Maps and needs no key.
+- **App icons** are generated with `python scripts/generate-icons.py` (needs Pillow).
 
 ---
 
-Built with Expo + Supabase · FoodRush v1.0.0
+<div align="center">
+<sub>FoodRush · made in Prishtina · © ArtinKastrati</sub>
+</div>

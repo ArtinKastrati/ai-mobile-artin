@@ -26,8 +26,9 @@ import { FoodFormModal } from '@/components/admin/FoodFormModal';
 import { RestaurantFormModal } from '@/components/admin/RestaurantFormModal';
 import { UserRoleModal } from '@/components/admin/UserRoleModal';
 import { goBack } from '@/lib/navigation';
+import { StatsView } from '@/components/admin/StatsView';
 
-type Tab = 'orders' | 'foods' | 'restaurants' | 'users';
+type Tab = 'orders' | 'stats' | 'foods' | 'restaurants' | 'users';
 
 export default function AdminScreen() {
   const colors = useColors();
@@ -628,6 +629,7 @@ export default function AdminScreen() {
 
   const tabs: { key: Tab; label: string; show: boolean }[] = [
     { key: 'orders', label: t('admin.orders'), show: true },
+    { key: 'stats', label: t('admin.stats'), show: !isEmployee },
     { key: 'foods', label: t('admin.foods'), show: !isEmployee },
     { key: 'restaurants', label: t('admin.restaurants'), show: isSuperAdmin },
     { key: 'users', label: t('admin.users'), show: isSuperAdmin },
@@ -676,7 +678,7 @@ export default function AdminScreen() {
       </View>
 
       {/* Stats */}
-      {!isEmployee && (
+      {!isEmployee && activeTab !== 'stats' && (
         <View style={s.stats}>
           <View style={[s.stat, { backgroundColor: colors.foreground }]}>
             <Ionicons name="cash-outline" size={18} color={colors.background} />
@@ -727,6 +729,17 @@ export default function AdminScreen() {
 
       <View style={{ flex: 1 }}>
         {activeTab === 'orders' && renderOrders()}
+        {activeTab === 'stats' && !isEmployee && (
+          <StatsView
+            orders={displayOrders}
+            menuItems={menuItems}
+            restaurants={restaurants}
+            canPickRestaurant={isSuperAdmin}
+            restaurantId={activeRestaurantId}
+            refreshing={loadingOrders}
+            onRefresh={fetchAllOrders}
+          />
+        )}
         {activeTab === 'foods' && !isEmployee && renderFoods()}
         {activeTab === 'restaurants' && isSuperAdmin && renderRestaurants()}
         {activeTab === 'users' && isSuperAdmin && renderUsers()}
